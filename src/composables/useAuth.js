@@ -1,27 +1,61 @@
-import { useAuthStore } from '../stores/auth'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+
+export function getHomeRouteForRole(role) {
+  if (role === 'Super Admin') return '/admin'
+  if (role === 'Commission Member') return '/commission'
+  return '/dashboard'
+}
 
 export function useAuth() {
   const authStore = useAuthStore()
   const router = useRouter()
 
+  const {
+    user,
+    isAuthenticated,
+    requiresTotp,
+    isAdmin,
+    isCommission,
+    isManager,
+    isEmployee,
+  } = storeToRefs(authStore)
+
   const login = async (email, password) => {
-    const success = authStore.login(email, password)
-    if (success) {
-      router.push('/dashboard')
+    const result = await authStore.login(email, password)
+    if (result?.success && !result.requiresTotp) {
+      await router.push(getHomeRouteForRole(authStore.user?.role))
     }
-    return success
+    return result
   }
 
-  const logout = () => {
-    authStore.logout()
-    router.push('/login')
+  const verifyTotp = async (code) => {
+    const result = await authStore.verifyTotp(code)
+    if (result?.success) {
+      await router.push(getHomeRouteForRole(authStore.user?.role))
+    }
+    return result
+  }
+
+  const logout = async () => {
+    await authStore.logout()
+    await router.push('/login')
   }
 
   return {
-    user: authStore.user,
-    isAuthenticated: authStore.isAuthenticated,
+    user,
+    isAuthenticated,
+    requiresTotp,
+    isAdmin,
+    isCommission,
+    isManager,
+    isEmployee,
     login,
-    logout
+    verifyTotp,
+    setupTotp: authStore.setupTotp,
+    enableTotp: authStore.enableTotp,
+    cancelTotpStep: authStore.cancelTotpStep,
+    logout,
   }
 }
