@@ -1,14 +1,10 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
-    <AppSidebar
-      :links="links"
-      :user="user"
-      @logout="logout"
-    />
+    <AppSidebar :links="links" :user="activeUser" @logout="logout" />
     <main class="flex-1 flex flex-col bg-base-100">
-      <AppTopbar title="Dashboard" :userName="user.name" />
+      <AppTopbar title="Dashboard" :userName="activeUser.name" />
       <div class="flex-1 p-8">
-        <h1 class="text-2xl font-medium mb-1">Welcome back, {{ user.name.split(' ')[0] }}</h1>
+        <h1 class="text-2xl font-medium mb-1">Welcome back, {{ activeUser.name.split(' ')[0] }}</h1>
         <p class="text-sm text-base-content/50 mb-6">Here are the currently active campaigns.</p>
 
         <AppButton @click="$router.push('/new-request')" class="mb-8">
@@ -16,16 +12,24 @@
         </AppButton>
 
         <p class="text-xs font-medium text-base-content/40 mb-3">CAMPAIGNS</p>
-        <div class="flex flex-col gap-3">
+        <div v-if="loading" class="text-sm text-base-content/50">Loading campaigns...</div>
+        <div v-else class="flex flex-col gap-3">
           <div
             v-for="campaign in campaigns"
-            :key="campaign.name"
+            :key="campaign.id"
             class="bg-base-100 rounded-xl p-4 flex items-center gap-4 border border-base-200 hover:border-base-300 cursor-pointer"
           >
-            <div class="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style="background: #eef2ff">💼</div>
+            <div
+              class="w-10 h-10 rounded-lg flex items-center justify-center text-lg"
+              style="background: #eef2ff"
+            >
+              💼
+            </div>
             <div class="flex-1">
               <p class="text-sm font-medium">{{ campaign.name }}</p>
-              <p class="text-xs text-base-content/50 mt-0.5">📅 Closes {{ campaign.closes }} · {{ campaign.submissions }} submissions</p>
+              <p class="text-xs text-base-content/50 mt-0.5">
+                📅 Closes {{ formatDate(campaign.closes_at) }} · {{ campaign.submissions_count }} submissions
+              </p>
             </div>
             <AppBadge :variant="campaign.status.toLowerCase()">{{ campaign.status }}</AppBadge>
           </div>
@@ -36,13 +40,22 @@
 </template>
 
 <script setup>
+import { ref, computed, onMounted } from 'vue'
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
+import { useApi, isBackendStubError } from '../../composables/useApi'
+import { fallbackCampaigns } from '../../mocks/fallbackData'
+import { formatDate } from '../../utils/formatters'
 
 const { user, logout } = useAuth()
+const { get, loading } = useApi()
+
+const activeUser = computed(
+  () => user.value || { name: 'Sophie Martin', role: 'Employee', initials: 'SM' },
+)
 
 const links = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -50,10 +63,15 @@ const links = [
   { to: '/my-requests', label: 'My Requests' },
 ]
 
-const campaigns = [
-  { name: 'Digital Transformation 2025', closes: '31 Mar 2025', submissions: 24, status: 'Open' },
-  { name: 'Innovation Fund Q1', closes: '28 Feb 2025', submissions: 18, status: 'Open' },
-  { name: 'Green Initiative', closes: '15 Jan 2025', submissions: 41, status: 'Closed' },
-  { name: 'HR Tech Modernization', closes: '31 Dec 2024', submissions: 35, status: 'Done' },
-]
+const campaigns = ref([])
+
+onMounted(async () => {
+  try {
+    campaigns.value = await get('/campaigns')
+  } catch (err) {
+    if (isBackendStubError(err)) {
+      campaigns.value = fallbackCampaigns
+    }
+  }
+})
 </script>
