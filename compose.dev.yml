@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-delphes}
+      POSTGRES_USER: ${POSTGRES_USER:-delphes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-delphes_dev_password}
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-delphes} -d ${POSTGRES_DB:-delphes}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  back:
+    build:
+      context: ../BACK
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://${POSTGRES_USER:-delphes}:${POSTGRES_PASSWORD:-delphes_dev_password}@postgres:5432/${POSTGRES_DB:-delphes}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod}
+      CORS_ORIGINS: '["http://localhost:5173","http://localhost:8080"]'
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_dev:/app/uploads
+    ports:
+      - "8000:8000"
+
+  front:
+    build:
+      context: ../FRONT
+      dockerfile: Dockerfile
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - back
+      - front
+    volumes:
+      - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata_dev:
+  uploads_dev:
