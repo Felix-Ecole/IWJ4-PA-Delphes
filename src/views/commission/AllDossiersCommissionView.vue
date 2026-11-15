@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
-    <AppSidebar :links="links" :user="commissionUser" @logout="logout" />
+    <AppSidebar :links="links" :user="activeUser" @logout="logout" />
     <main class="flex-1 flex flex-col">
-      <AppTopbar title="All Dossiers" :userName="commissionUser.name" />
+      <AppTopbar title="All Dossiers" :userName="activeUser.name" />
       <div class="flex-1 p-8">
         <div class="mb-6">
           <h1 class="text-2xl font-medium">All Dossiers</h1>
@@ -13,7 +13,7 @@
           <div class="p-4 border-b border-base-200">
             <input
               type="text"
-              placeholder="Search by title or employee..."
+              placeholder="Search by title or author..."
               class="input w-full bg-base-200 border border-base-300 text-sm"
               v-model="search"
             />
@@ -21,7 +21,7 @@
           <table class="w-full">
             <thead>
               <tr class="text-xs text-base-content/40 border-b border-base-200">
-                <th class="text-left p-4 font-medium">EMPLOYEE</th>
+                <th class="text-left p-4 font-medium">AUTHOR</th>
                 <th class="text-left p-4 font-medium">CAMPAIGN</th>
                 <th class="text-left p-4 font-medium">PROJECT</th>
                 <th class="text-right p-4 font-medium">BUDGET</th>
@@ -38,18 +38,23 @@
               >
                 <td class="p-4">
                   <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium text-white" style="background: #6495ed">
-                      {{ dossier.initials }}
+                    <div
+                      class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium text-white"
+                      style="background: #6495ed"
+                    >
+                      {{ dossier.author?.initials }}
                     </div>
                     <div>
-                      <p class="text-sm font-medium">{{ dossier.employee }}</p>
-                      <p class="text-xs text-base-content/50">{{ dossier.department }}</p>
+                      <p class="text-sm font-medium">{{ dossier.author?.name }}</p>
+                      <p class="text-xs text-base-content/50">{{ dossier.author?.department }}</p>
                     </div>
                   </div>
                 </td>
-                <td class="p-4 text-sm text-base-content/50">{{ dossier.campaign }}</td>
+                <td class="p-4 text-sm text-base-content/50">{{ dossier.campaign_name }}</td>
                 <td class="p-4 text-sm font-medium">{{ dossier.title }}</td>
-                <td class="p-4 text-sm text-right font-medium">{{ dossier.budget }}</td>
+                <td class="p-4 text-sm text-right font-medium">
+                  {{ formatCurrency(dossier.budget) }}
+                </td>
                 <td class="p-4 text-right">
                   <AppBadge :variant="dossier.status.toLowerCase()">{{ dossier.status }}</AppBadge>
                 </td>
@@ -64,38 +69,44 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
+import { useApi, isBackendStubError } from '../../composables/useApi'
+import { fallbackDossiers } from '../../mocks/fallbackData'
+import { formatCurrency } from '../../utils/formatters'
 
-const { logout } = useAuth()
+const { user, logout } = useAuth()
+const { get } = useApi()
 const search = ref('')
+const dossiers = ref([])
 
-const commissionUser = {
-  name: 'Marie Leclerc',
-  role: 'Commission Member'
-}
+const activeUser = computed(
+  () => user.value || { name: 'Marie Leclerc', role: 'Commission Member', initials: 'ML' },
+)
 
 const links = [
   { to: '/commission', label: 'Review Queue' },
   { to: '/commission/dossiers', label: 'All Dossiers' },
 ]
 
-const dossiers = [
-  { id: 1, employee: 'Sophie Martin', department: 'Technology', initials: 'SM', campaign: 'Digital Transformation 2025', title: 'Cloud Migration Phase 2', budget: '€45 000', status: 'Approved' },
-  { id: 2, employee: 'Thomas Dupont', department: 'Data & AI', initials: 'TD', campaign: 'Innovation Fund Q1', title: 'AI Analytics Dashboard', budget: '€28 000', status: 'Pending' },
-  { id: 3, employee: 'Marie Leclerc', department: 'Facilities', initials: 'ML', campaign: 'Green Initiative', title: 'Solar Panel Installation', budget: '€120 000', status: 'Rejected' },
-  { id: 4, employee: 'Jean Moreau', department: 'Operations', initials: 'JM', campaign: 'Digital Transformation 2025', title: 'ERP System Upgrade', budget: '€85 000', status: 'Pending' },
-  { id: 5, employee: 'Claire Bernard', department: 'Human Resources', initials: 'CB', campaign: 'Innovation Fund Q1', title: 'Remote Work Infrastructure', budget: '€32 000', status: 'Approved' },
-  { id: 6, employee: 'Pierre Dubois', department: 'Marketing', initials: 'PD', campaign: 'Green Initiative', title: 'Customer Portal Redesign', budget: '€55 000', status: 'Pending' },
-]
+onMounted(async () => {
+  try {
+    dossiers.value = await get('/dossiers')
+  } catch (err) {
+    if (isBackendStubError(err)) {
+      dossiers.value = fallbackDossiers
+    }
+  }
+})
 
 const filteredDossiers = computed(() =>
-  dossiers.filter(d =>
-    d.title.toLowerCase().includes(search.value.toLowerCase()) ||
-    d.employee.toLowerCase().includes(search.value.toLowerCase())
-  )
+  dossiers.value.filter(
+    (d) =>
+      d.title.toLowerCase().includes(search.value.toLowerCase()) ||
+      (d.author?.name || '').toLowerCase().includes(search.value.toLowerCase()),
+  ),
 )
 </script>

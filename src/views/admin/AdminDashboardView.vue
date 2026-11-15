@@ -1,14 +1,18 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
-    <AppSidebar :links="links" :user="adminUser" :dark="true" @logout="logout" />
+    <AppSidebar :links="links" :user="activeUser" :dark="true" @logout="logout" />
     <main class="flex-1 flex flex-col">
-      <AppTopbar title="Dashboard" :userName="adminUser.name" :dark="true" />
+      <AppTopbar title="Dashboard" :userName="activeUser.name" :dark="true" />
       <div class="flex-1 p-8">
         <h1 class="text-2xl font-medium">Overview</h1>
-        <p class="text-sm text-base-content/50 mt-1 mb-6">All campaigns · January 2025</p>
+        <p class="text-sm text-base-content/50 mt-1 mb-6">All campaigns</p>
 
         <div class="grid grid-cols-4 gap-4 mb-8">
-          <div v-for="stat in stats" :key="stat.label" class="bg-base-100 rounded-xl p-5 border border-base-200">
+          <div
+            v-for="stat in stats"
+            :key="stat.label"
+            class="bg-base-100 rounded-xl p-5 border border-base-200"
+          >
             <p class="text-3xl font-medium">{{ stat.value }}</p>
             <p class="text-sm text-base-content/50 mt-1">{{ stat.label }}</p>
           </div>
@@ -28,10 +32,14 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="campaign in campaigns" :key="campaign.name" class="border-b border-base-200 last:border-0">
+              <tr
+                v-for="campaign in campaigns"
+                :key="campaign.id"
+                class="border-b border-base-200 last:border-0"
+              >
                 <td class="p-4 text-sm font-medium">{{ campaign.name }}</td>
-                <td class="p-4 text-sm text-base-content/50">{{ campaign.closes }}</td>
-                <td class="p-4 text-sm text-right">{{ campaign.submissions }}</td>
+                <td class="p-4 text-sm text-base-content/50">{{ formatDate(campaign.closes_at) }}</td>
+                <td class="p-4 text-sm text-right">{{ campaign.submissions_count }}</td>
                 <td class="p-4 text-right">
                   <AppBadge :variant="campaign.status.toLowerCase()">{{ campaign.status }}</AppBadge>
                 </td>
@@ -43,16 +51,24 @@
         <div class="bg-base-100 rounded-xl border border-base-200">
           <div class="p-5 border-b border-base-200 flex justify-between items-center">
             <p class="text-xs font-medium text-base-content/40">PENDING REVIEW</p>
-            <span class="text-sm font-medium" style="color: #f59e0b">3 awaiting</span>
+            <span class="text-sm font-medium" style="color: #f59e0b">
+              {{ pending.length }} awaiting
+            </span>
           </div>
           <div class="flex flex-col">
-            <div v-for="dossier in pending" :key="dossier.title" class="p-4 border-b border-base-200 last:border-0 flex justify-between items-center">
+            <div
+              v-for="dossier in pending"
+              :key="dossier.id"
+              class="p-4 border-b border-base-200 last:border-0 flex justify-between items-center"
+            >
               <div>
                 <p class="text-sm font-medium">{{ dossier.title }}</p>
-                <p class="text-xs text-base-content/50 mt-1">{{ dossier.author }} · {{ dossier.campaign }}</p>
+                <p class="text-xs text-base-content/50 mt-1">
+                  {{ dossier.author?.name }} · {{ dossier.campaign_name }}
+                </p>
               </div>
               <div class="flex items-center gap-4">
-                <span class="text-sm font-medium">{{ dossier.budget }}</span>
+                <span class="text-sm font-medium">{{ formatCurrency(dossier.budget) }}</span>
                 <AppBadge variant="pending">Pending</AppBadge>
               </div>
             </div>
@@ -64,17 +80,21 @@
 </template>
 
 <script setup>
+import { ref, computed, onMounted } from 'vue'
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
+import { useApi, isBackendStubError } from '../../composables/useApi'
+import { fallbackCampaigns, fallbackDossiers } from '../../mocks/fallbackData'
+import { formatCurrency, formatDate } from '../../utils/formatters'
 
-const { logout } = useAuth()
+const { user, logout } = useAuth()
+const { get } = useApi()
 
-const adminUser = {
-  name: 'Jean-François Morea',
-  role: 'Super Admin'
-}
+const activeUser = computed(
+  () => user.value || { name: 'Jean-François Morea', role: 'Super Admin', initials: 'JM' },
+)
 
 const links = [
   { to: '/admin', label: 'Dashboard' },
@@ -82,23 +102,41 @@ const links = [
   { to: '/admin/phases', label: 'Phase Management' },
 ]
 
-const stats = [
-  { value: '6', label: 'Total submissions' },
-  { value: '2', label: 'Approved' },
-  { value: '33%', label: 'Acceptance rate' },
-  { value: '€365 000', label: 'Total budget' },
-]
+const campaigns = ref([])
+const pending = ref([])
+const statsData = ref({
+  total_submissions: 0,
+  approved_count: 0,
+  acceptance_rate: 0,
+  total_budget: 0,
+})
 
-const campaigns = [
-  { name: 'Digital Transformation 2025', closes: '31 Mar 2025', submissions: 24, status: 'Open' },
-  { name: 'Innovation Fund Q1', closes: '28 Feb 2025', submissions: 18, status: 'Open' },
-  { name: 'Green Initiative', closes: '15 Jan 2025', submissions: 41, status: 'Closed' },
-  { name: 'HR Tech Modernization', closes: '31 Dec 2024', submissions: 35, status: 'Done' },
-]
+const stats = computed(() => [
+  { value: String(statsData.value.total_submissions), label: 'Total submissions' },
+  { value: String(statsData.value.approved_count), label: 'Approved' },
+  { value: `${Math.round(statsData.value.acceptance_rate)}%`, label: 'Acceptance rate' },
+  { value: formatCurrency(statsData.value.total_budget), label: 'Total budget' },
+])
 
-const pending = [
-  { title: 'AI Analytics Dashboard', author: 'Thomas Dupont', campaign: 'Innovation Fund Q1', budget: '€28 000' },
-  { title: 'ERP System Upgrade', author: 'Jean Moreau', campaign: 'Digital Transformation 2025', budget: '€85 000' },
-  { title: 'Customer Portal Redesign', author: 'Pierre Dubois', campaign: 'Green Initiative', budget: '€55 000' },
-]
+onMounted(async () => {
+  try {
+    const data = await get('/admin/stats')
+    statsData.value = data
+    campaigns.value = data.campaigns || []
+    pending.value = data.pending_dossiers || []
+  } catch (err) {
+    if (isBackendStubError(err)) {
+      const approved = fallbackDossiers.filter((d) => d.status === 'Approved')
+      const totalBudget = fallbackDossiers.reduce((sum, d) => sum + d.budget, 0)
+      statsData.value = {
+        total_submissions: fallbackDossiers.length,
+        approved_count: approved.length,
+        acceptance_rate: (approved.length / fallbackDossiers.length) * 100,
+        total_budget: totalBudget,
+      }
+      campaigns.value = fallbackCampaigns
+      pending.value = fallbackDossiers.filter((d) => d.status === 'Pending')
+    }
+  }
+})
 </script>
