@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.security import decode_access_token
 from app.models.enums import UserRole
 from app.models.user import User
 
@@ -13,16 +14,43 @@ bearer_scheme = HTTPBearer(auto_error=False)
 async def get_current_user(
 	credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> User:
-	"""Dépendance d'authentification Bearer (TODO binôme : décodage JWT + chargement User)."""
+	"""Valide le CWT Bearer d'accès et retourne l'utilisateur actif correspondant."""
 	if credentials is None:
 		raise HTTPException(
 			status_code=status.HTTP_401_UNAUTHORIZED,
 			detail="Authentication required",
 		)
-	raise HTTPException(
-		status_code=status.HTTP_501_NOT_IMPLEMENTED,
-		detail="TODO binôme : valider le JWT via security.decode_access_token et charger User.",
-	)
+
+	try:
+		payload = decode_access_token(credentials.credentials)
+	except ValueError as exc:
+		raise HTTPException(
+			status_code=status.HTTP_401_UNAUTHORIZED,
+			detail="Invalid or expired token",
+		) from exc
+
+	if payload.get("scope") != "access":
+		raise HTTPException(
+			status_code=status.HTTP_401_UNAUTHORIZED,
+			detail="Invalid token scope",
+		)
+
+	sub = payload.get("sub")
+	try:
+		user_id = int(str(sub))
+	except (TypeError, ValueError) as exc:
+		raise HTTPException(
+			status_code=status.HTTP_401_UNAUTHORIZED,
+			detail="Invalid token subject",
+		) from exc
+
+	user = await User.get_or_none(id=user_id)
+	if user is None or not user.is_active:
+		raise HTTPException(
+			status_code=status.HTTP_401_UNAUTHORIZED,
+			detail="User inactive or not found",
+		)
+	return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

@@ -20,7 +20,7 @@ class User(Model):
 		on_delete=fields.SET_NULL,
 		null=True,
 	)
-	totp_secret = fields.CharField(max_length=64, null=True)
+	totp_secret = fields.CharField(max_length=255, null=True)
 	totp_enabled = fields.BooleanField(default=False)
 	is_active = fields.BooleanField(default=True)
 	created_at = fields.DatetimeField(auto_now_add=True)
