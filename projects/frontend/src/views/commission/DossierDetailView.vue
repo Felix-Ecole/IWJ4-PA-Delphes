@@ -1,0 +1,221 @@
+<template>
+  <div class="min-h-screen bg-base-200 flex">
+    <AppSidebar :links="links" :user="activeUser" @logout="logout" />
+    <main class="flex-1 flex flex-col">
+      <AppTopbar title="Review Queue" :userName="activeUser.name" />
+      <div v-if="loading" class="flex-1 p-8 text-sm text-base-content/50">Loading dossier...</div>
+      <div v-else-if="!dossier" class="flex-1 p-8 text-sm text-base-content/50">
+        Dossier not found.
+      </div>
+      <div v-else class="flex-1 p-8 flex gap-6">
+        <div class="flex-1 flex flex-col gap-4">
+          <button
+            class="text-sm text-base-content/50 flex items-center gap-2 hover:text-base-content w-fit"
+            @click="$router.push(backRoute)"
+          >
+            ← Back to dossiers
+          </button>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <div class="flex justify-between items-start mb-1">
+              <h1 class="text-xl font-medium">{{ dossier.title }}</h1>
+              <AppBadge :variant="dossier.status.toLowerCase()">{{ dossier.status }}</AppBadge>
+            </div>
+            <p class="text-sm text-base-content/50">{{ dossier.campaign?.name }}</p>
+          </div>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">SUBMITTED BY</p>
+            <div class="flex items-center gap-3">
+              <div
+                class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium text-white"
+                style="background: #6495ed"
+              >
+                {{ dossier.author?.initials }}
+              </div>
+              <div>
+                <p class="font-medium text-sm">{{ dossier.author?.name }}</p>
+                <p class="text-xs text-base-content/50">
+                  {{ dossier.author?.department }} · Submitted {{ formatDate(dossier.submitted_at) }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">PROJECT DESCRIPTION</p>
+            <p class="text-sm text-base-content/80 leading-relaxed mb-4">
+              {{ dossier.description }}
+            </p>
+            <p class="text-xs text-base-content/40 font-medium mb-3">STRATEGIC OBJECTIVES</p>
+            <ul class="flex flex-col gap-2">
+              <li
+                v-for="obj in dossier.objectives"
+                :key="obj"
+                class="flex items-center gap-2 text-sm"
+              >
+                <span style="color: #00C68D">✓</span> {{ obj }}
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">ATTACHMENTS</p>
+            <div v-if="!dossier.attachments?.length" class="text-sm text-base-content/40">
+              No attachments
+            </div>
+            <div v-else class="flex flex-col gap-2">
+              <div
+                v-for="file in dossier.attachments"
+                :key="file.id"
+                class="flex justify-between items-center text-sm p-2 rounded-lg bg-base-200"
+              >
+                <span class="text-base-content/70">📄 {{ file.filename }}</span>
+                <button
+                  type="button"
+                  class="text-sm font-medium cursor-pointer"
+                  style="color: #6495ed"
+                  @click="handleDownload(file)"
+                >
+                  Download
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-72 flex flex-col gap-4">
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">BUDGET SUMMARY</p>
+            <div class="flex flex-col gap-2 text-sm mb-4">
+              <div class="flex justify-between">
+                <span class="text-base-content/60">Requested</span>
+                <strong>{{ formatCurrency(dossier.budget) }}</strong>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-base-content/60">Campaign total</span>
+                <strong>{{ formatCurrency(dossier.campaign?.total_budget) }}</strong>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-base-content/60">Remaining</span>
+                <strong style="color: #00C68D">
+                  {{ formatCurrency(dossier.campaign?.remaining_budget) }}
+                </strong>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-base-200 rounded-full">
+              <div
+                class="h-1.5 rounded-full"
+                style="background: #00C68D"
+                :style="{ width: `${budgetPercent}%` }"
+              ></div>
+            </div>
+            <p class="text-xs text-base-content/40 mt-1">{{ budgetPercent }}% of campaign budget</p>
+          </div>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">COMMISSION COMMENT</p>
+            <textarea
+              class="textarea w-full bg-base-200 border border-base-300 text-sm"
+              rows="4"
+              placeholder="Add a comment or justification for your decision..."
+              v-model="comment"
+            ></textarea>
+          </div>
+
+          <button
+            class="btn w-full rounded-xl text-white font-medium"
+            style="background: #00C68D; border: none"
+            @click="decide('Approved')"
+          >
+            ✓ Approve dossier
+          </button>
+
+          <button
+            class="btn w-full rounded-xl font-medium"
+            style="color: #ef4444; background: white; border: 1px solid #fca5a5"
+            @click="decide('Rejected')"
+          >
+            ✗ Reject dossier
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppSidebar from '../../components/layout/AppSidebar.vue'
+import AppTopbar from '../../components/layout/AppTopbar.vue'
+import AppBadge from '../../components/ui/AppBadge.vue'
+import { useAuth } from '../../composables/useAuth'
+import { useApi, isBackendStubError } from '../../composables/useApi'
+import { fallbackDossiers } from '../../mocks/fallbackData'
+import { formatCurrency, formatDate } from '../../utils/formatters'
+
+const route = useRoute()
+const router = useRouter()
+const { user, isAdmin, logout } = useAuth()
+const { get, post, downloadBlob, loading } = useApi()
+const comment = ref('')
+const dossier = ref(null)
+
+const activeUser = computed(
+  () => user.value || { name: 'Marie Leclerc', role: 'Commission Member', initials: 'ML' },
+)
+
+const backRoute = computed(() => (isAdmin.value ? '/admin/dossiers' : '/commission/dossiers'))
+
+const links = computed(() =>
+  isAdmin.value
+    ? [
+        { to: '/admin', label: 'Dashboard' },
+        { to: '/admin/dossiers', label: 'All Dossiers' },
+        { to: '/admin/phases', label: 'Phase Management' },
+      ]
+    : [
+        { to: '/commission', label: 'Review Queue' },
+        { to: '/commission/dossiers', label: 'All Dossiers' },
+      ],
+)
+
+const budgetPercent = computed(() => {
+  const total = dossier.value?.campaign?.total_budget || 0
+  if (!total || !dossier.value) return 0
+  return Math.min(100, Number(((dossier.value.budget / total) * 100).toFixed(1)))
+})
+
+onMounted(async () => {
+  const id = Number(route.params.id)
+  try {
+    dossier.value = await get(`/dossiers/${id}`)
+  } catch (err) {
+    if (isBackendStubError(err)) {
+      dossier.value = fallbackDossiers.find((d) => d.id === id) || null
+    }
+  }
+})
+
+const handleDownload = async (file) => {
+  try {
+    await downloadBlob(file.download_url, file.filename)
+  } catch {
+    // Fallback silencieux si route stub 501
+  }
+}
+
+const decide = async (decision) => {
+  if (!dossier.value) return
+  try {
+    await post(`/dossiers/${dossier.value.id}/decision`, {
+      decision,
+      comment: comment.value,
+    })
+  } catch (err) {
+    if (!isBackendStubError(err)) return
+  }
+  router.push({ path: '/commission/approved', query: { decision: decision.toLowerCase() } })
+}
+</script>
