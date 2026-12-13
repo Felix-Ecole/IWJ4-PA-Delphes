@@ -1,0 +1,58 @@
+name: CI Backend
+
+on:
+  push:
+    branches: [backend]
+    paths:
+      - 'projects/backend/**'
+      - '.github/workflows/ci-backend.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check scope
+        run: |
+          OUTSIDE=$(git diff --name-only HEAD~1 HEAD | grep -v -E '^(projects/backend/|\.github/workflows/ci-backend\.yml)' || true)
+          if [ -n "$OUTSIDE" ]; then
+            echo "Files outside projects/backend:"
+            echo "$OUTSIDE"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        working-directory: projects/backend
+        run: uv sync --group dev
+
+      - name: Lint and format check
+        working-directory: projects/backend
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Run pytest suite
+        working-directory: projects/backend
+        run: uv run pytest --cov=app -v
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Alpine image
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/backend
+          load: true
+          tags: delphes-backend:ci
+          cache-from: type=gha,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64
+
+      - name: Smoke test (musl)
+        run: docker run --rm delphes-backend:ci python -c "import app.main; print('Alpine OK')"
