@@ -14,21 +14,7 @@ async def test_users_crud_and_admin_stats_aggregates(
 	as_user: Callable[[User | None], None],
 	role_users: dict[str, User],
 ) -> None:
-	"""Vérifie le CRUD /api/users, les agrégats /api/admin/stats et les stubs auth binôme."""
-	# Vérifie que les stubs binôme restent à 501
-	assert (
-		await client.post(
-			"/api/auth/login",
-			json={"email": "admin@delphes.fr", "password": "secret123"},
-		)
-	).status_code == 501
-	assert (
-		await client.post(
-			"/api/auth/totp/verify",
-			json={"challenge_token": "tok", "code": "123456"},
-		)
-	).status_code == 501
-
+	"""Vérifie le CRUD /api/users et les agrégats /api/admin/stats."""
 	# Accès /api/users et /api/admin/stats réservé Super Admin
 	as_user(role_users["employee_team"])
 	assert (await client.get("/api/users")).status_code == 403
