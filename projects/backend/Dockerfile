@@ -1,9 +1,12 @@
-FROM python:3.12-slim AS builder
+FROM ghcr.io/astral-sh/uv:alpine AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.10.9 /uv /uvx /bin/
+ARG PYTHON_VERSION=3.12
 
 ENV UV_COMPILE_BYTECODE=1 \
-	UV_LINK_MODE=copy
+	UV_LINK_MODE=copy \
+	UV_PYTHON_INSTALL_DIR=/opt/python
+
+RUN uv python install ${PYTHON_VERSION}
 
 WORKDIR /app
 
@@ -14,17 +17,18 @@ COPY app ./app
 RUN uv sync --no-dev --frozen || uv sync --no-dev
 
 
-FROM python:3.12-slim AS runtime
+FROM alpine:latest AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
 	PYTHONUNBUFFERED=1 \
-	PATH="/app/.venv/bin:$PATH"
+	PATH="/app/.venv/bin:/opt/python/bin:$PATH"
 
 WORKDIR /app
 
-RUN groupadd --system appuser && useradd --system --gid appuser appuser \
+RUN addgroup -S appuser && adduser -S -G appuser appuser \
 	&& mkdir -p /app/uploads && chown -R appuser:appuser /app
 
+COPY --from=builder /opt/python /opt/python
 COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 COPY --from=builder --chown=appuser:appuser /app/app /app/app
 
