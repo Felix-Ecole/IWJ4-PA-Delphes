@@ -7,12 +7,14 @@ from tortoise.contrib.fastapi import RegisterTortoise
 
 from app.api.routes import admin, auth, campaigns, dossiers, health
 from app.core.config import get_settings
+from app.core.observability import init_glitchtip
 from app.db.database import get_tortoise_config
 
 
 def create_app(database_url: str | None = None, generate_schemas: bool | None = None) -> FastAPI:
 	"""Construit l'application FastAPI avec Tortoise ORM et les routeurs /api."""
 	settings = get_settings()
+	init_glitchtip(settings)
 	resolved_db_url = database_url or settings.database_url
 	resolved_generate = settings.generate_schemas if generate_schemas is None else generate_schemas
 
