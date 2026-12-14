@@ -1,19 +1,29 @@
-{
-	auto_https disable_redirects
-}
-
-{$DOMAIN:localhost} {
-	tls {
-		issuer acme {
-			disable_http_challenge
-		}
-	}
+{$APP_DOMAIN} {
+	{$TLS_CONFIG}
 
 	handle /api/* {
-		reverse_proxy back:8000
+		reverse_proxy backend:8000
 	}
 
 	handle {
-		reverse_proxy front:80
+		reverse_proxy {
+			dynamic a {$FRONTEND_UPSTREAM} 80
+			lb_policy cookie
+		}
+	}
+}
+
+{$FIGMA_DOMAIN} {
+	{$TLS_CONFIG}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy {
+			dynamic a {$FIGMA_UPSTREAM} 80
+			lb_policy cookie
+		}
 	}
 }
