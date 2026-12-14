@@ -6,6 +6,7 @@
       <div class="flex-1 p-8">
         <h1 class="text-2xl font-medium">Overview</h1>
         <p class="text-sm text-base-content/50 mt-1 mb-6">All campaigns</p>
+        <p v-if="errorMessage" class="alert alert-error text-sm mb-6">{{ errorMessage }}</p>
 
         <div class="grid grid-cols-4 gap-4 mb-8">
           <div
@@ -85,16 +86,14 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackCampaigns, fallbackDossiers } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 
 const { user, logout } = useAuth()
 const { get } = useApi()
+const errorMessage = ref('')
 
-const activeUser = computed(
-  () => user.value || { name: 'Jean-François Morea', role: 'Super Admin', initials: 'JM' },
-)
+const activeUser = computed(() => user.value || { name: '', role: 'Super Admin', initials: 'SA' })
 
 const links = [
   { to: '/admin', label: 'Dashboard' },
@@ -119,24 +118,14 @@ const stats = computed(() => [
 ])
 
 onMounted(async () => {
+  errorMessage.value = ''
   try {
     const data = await get('/admin/stats')
     statsData.value = data
     campaigns.value = data.campaigns || []
     pending.value = data.pending_dossiers || []
   } catch (err) {
-    if (isBackendStubError(err)) {
-      const approved = fallbackDossiers.filter((d) => d.status === 'Approved')
-      const totalBudget = fallbackDossiers.reduce((sum, d) => sum + d.budget, 0)
-      statsData.value = {
-        total_submissions: fallbackDossiers.length,
-        approved_count: approved.length,
-        acceptance_rate: (approved.length / fallbackDossiers.length) * 100,
-        total_budget: totalBudget,
-      }
-      campaigns.value = fallbackCampaigns
-      pending.value = fallbackDossiers.filter((d) => d.status === 'Pending')
-    }
+    errorMessage.value = err?.message || 'Failed to load dashboard statistics'
   }
 })
 </script>

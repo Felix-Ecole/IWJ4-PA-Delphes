@@ -14,6 +14,7 @@
           <AppButton @click="$router.push('/new-request')">+ New request</AppButton>
         </div>
 
+        <p v-if="errorMessage" class="alert alert-error text-sm mb-4">{{ errorMessage }}</p>
         <div v-if="loading" class="text-sm text-base-content/50">Loading requests...</div>
         <div v-else class="flex flex-col gap-3">
           <div
@@ -43,16 +44,14 @@ import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackDossiers } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 
 const { user, isManager, logout } = useAuth()
 const { get, loading } = useApi()
+const errorMessage = ref('')
 
-const activeUser = computed(
-  () => user.value || { name: 'Sophie Martin', role: 'Employee', initials: 'SM' },
-)
+const activeUser = computed(() => user.value || { name: '', role: 'Employee', initials: 'EM' })
 
 const links = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -63,12 +62,11 @@ const links = [
 const requests = ref([])
 
 onMounted(async () => {
+  errorMessage.value = ''
   try {
     requests.value = await get(isManager.value ? '/dossiers' : '/dossiers?mine=true')
   } catch (err) {
-    if (isBackendStubError(err)) {
-      requests.value = fallbackDossiers.slice(0, 3)
-    }
+    errorMessage.value = err?.message || 'Failed to load requests'
   }
 })
 </script>

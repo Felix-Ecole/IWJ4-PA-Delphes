@@ -206,8 +206,7 @@ import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
 import AppInput from '../../components/ui/AppInput.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackCampaigns } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatCurrency } from '../../utils/formatters'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -217,9 +216,7 @@ const router = useRouter()
 const { user, logout } = useAuth()
 const { get, post } = useApi()
 
-const activeUser = computed(
-  () => user.value || { name: 'Sophie Martin', role: 'Employee', initials: 'SM' },
-)
+const activeUser = computed(() => user.value || { name: '', role: 'Employee', initials: 'EM' })
 
 const currentStep = ref(0)
 const submitting = ref(false)
@@ -274,9 +271,7 @@ onMounted(async () => {
   try {
     campaigns.value = await get('/campaigns?status=Open')
   } catch (err) {
-    if (isBackendStubError(err)) {
-      campaigns.value = fallbackCampaigns
-    }
+    errors.campaign_id = err?.message || 'Failed to load open campaigns'
   }
 })
 
@@ -364,10 +359,6 @@ const submit = async () => {
     }
     router.push('/confirmation')
   } catch (err) {
-    if (isBackendStubError(err)) {
-      router.push('/confirmation')
-      return
-    }
     errors.submit = err?.message || 'Submission failed'
   } finally {
     submitting.value = false

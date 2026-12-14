@@ -12,6 +12,7 @@
         </AppButton>
 
         <p class="text-xs font-medium text-base-content/40 mb-3">CAMPAIGNS</p>
+        <p v-if="errorMessage" class="alert alert-error text-sm mb-4">{{ errorMessage }}</p>
         <div v-if="loading" class="text-sm text-base-content/50">Loading campaigns...</div>
         <div v-else class="flex flex-col gap-3">
           <div
@@ -46,16 +47,14 @@ import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackCampaigns } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatDate } from '../../utils/formatters'
 
 const { user, logout } = useAuth()
 const { get, loading } = useApi()
+const errorMessage = ref('')
 
-const activeUser = computed(
-  () => user.value || { name: 'Sophie Martin', role: 'Employee', initials: 'SM' },
-)
+const activeUser = computed(() => user.value || { name: '', role: 'Employee', initials: 'EM' })
 
 const links = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -66,12 +65,11 @@ const links = [
 const campaigns = ref([])
 
 onMounted(async () => {
+  errorMessage.value = ''
   try {
     campaigns.value = await get('/campaigns')
   } catch (err) {
-    if (isBackendStubError(err)) {
-      campaigns.value = fallbackCampaigns
-    }
+    errorMessage.value = err?.message || 'Failed to load campaigns'
   }
 })
 </script>

@@ -125,6 +125,8 @@
             ></textarea>
           </div>
 
+          <p v-if="actionError" class="text-xs text-red-500">{{ actionError }}</p>
+
           <button
             class="btn w-full rounded-xl text-white font-medium"
             style="background: #00C68D; border: none"
@@ -153,8 +155,7 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackDossiers } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 
 const router = useRouter()
@@ -162,9 +163,10 @@ const { user, logout } = useAuth()
 const { get, post, downloadBlob, loading } = useApi()
 const comment = ref('')
 const dossier = ref(null)
+const actionError = ref('')
 
 const activeUser = computed(
-  () => user.value || { name: 'Marie Leclerc', role: 'Commission Member', initials: 'ML' },
+  () => user.value || { name: '', role: 'Commission Member', initials: 'CM' },
 )
 
 const links = [
@@ -179,36 +181,37 @@ const budgetPercent = computed(() => {
 })
 
 onMounted(async () => {
+  actionError.value = ''
   try {
     const queue = await get('/dossiers?status=Pending')
     if (queue?.length) {
       dossier.value = await get(`/dossiers/${queue[0].id}`)
     }
   } catch (err) {
-    if (isBackendStubError(err)) {
-      dossier.value = fallbackDossiers.find((d) => d.status === 'Pending') || fallbackDossiers[0]
-    }
+    actionError.value = err?.message || 'Failed to load review queue'
   }
 })
 
 const handleDownload = async (file) => {
+  actionError.value = ''
   try {
     await downloadBlob(file.download_url, file.filename)
-  } catch {
-    // Fallback silencieux si route stub 501
+  } catch (err) {
+    actionError.value = err?.message || 'Failed to download attachment'
   }
 }
 
 const decide = async (decision) => {
   if (!dossier.value) return
+  actionError.value = ''
   try {
     await post(`/dossiers/${dossier.value.id}/decision`, {
       decision,
       comment: comment.value,
     })
+    router.push({ path: '/commission/approved', query: { decision: decision.toLowerCase() } })
   } catch (err) {
-    if (!isBackendStubError(err)) return
+    actionError.value = err?.message || 'Unable to submit decision'
   }
-  router.push({ path: '/commission/approved', query: { decision: decision.toLowerCase() } })
 }
 </script>
