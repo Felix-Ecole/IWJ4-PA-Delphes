@@ -27,3 +27,19 @@
 		}
 	}
 }
+
+{$UMAMI_DOMAIN} {
+	{$TLS_CONFIG}
+
+	reverse_proxy umami:3000
+}
+
+{$GLITCHTIP_DOMAIN} {
+	{$TLS_CONFIG}
+
+	reverse_proxy glitchtip:8000
+}
+
+:80 {
+	abort
+}
