@@ -19,6 +19,8 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?Variable APP_DOMAIN manquante}
       FIGMA_DOMAIN: ${FIGMA_DOMAIN:?Variable FIGMA_DOMAIN manquante}
+      UMAMI_DOMAIN: ${UMAMI_DOMAIN:?Variable UMAMI_DOMAIN manquante}
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
       TLS_CONFIG: ${TLS_CONFIG?}
       FRONTEND_UPSTREAM: ${FRONTEND_UPSTREAM:?Variable FRONTEND_UPSTREAM manquante}
       FIGMA_UPSTREAM: ${FIGMA_UPSTREAM:?Variable FIGMA_UPSTREAM manquante}
@@ -37,6 +39,11 @@ services:
 
   frontend:
     image: ${FRONTEND_IMAGE:?Variable FRONTEND_IMAGE manquante}
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-}
     networks:
       - delphes_net
     deploy:
@@ -50,6 +57,11 @@ services:
 
   frontend-figma:
     image: ${FIGMA_IMAGE:?Variable FIGMA_IMAGE manquante}
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_FIGMA_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_FIGMA_UMAMI_WEBSITE_ID:-}
     networks:
       - delphes_net
     deploy:
@@ -70,7 +82,9 @@ services:
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
       DB_PASSWORD_FILE: /run/secrets/db_password
-      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PASSWORD_PEPPER_KEY_FILE: /run/secrets/password_pepper_key
+      TOTP_ENCRYPTION_KEY_FILE: /run/secrets/totp_encryption_key
+      CWT_SIGNING_KEY_FILE: /run/secrets/cwt_signing_key
       CORS_ORIGINS: ${CORS_ORIGINS:?Variable CORS_ORIGINS manquante}
       UPLOAD_DIR: /app/uploads
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
@@ -78,8 +92,12 @@ services:
     secrets:
       - source: db_password
         target: db_password
-      - source: jwt_secret
-        target: jwt_secret
+      - source: password_pepper_key
+        target: password_pepper_key
+      - source: totp_encryption_key
+        target: totp_encryption_key
+      - source: cwt_signing_key
+        target: cwt_signing_key
     volumes:
       - uploads_data:/app/uploads
     networks:
@@ -137,7 +155,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
       REDIS_URL: redis://redis:6379/0
-      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
       DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
     networks:
       - delphes_net
@@ -158,6 +176,7 @@ services:
       restart_policy:
         condition: on-failure
 
+
 networks:
   delphes_net:
     driver: overlay
@@ -176,6 +195,12 @@ secrets:
   db_password:
     external: true
     name: ${DB_PASSWORD_SECRET_NAME:?Variable DB_PASSWORD_SECRET_NAME manquante}
-  jwt_secret:
+  password_pepper_key:
     external: true
-    name: ${JWT_SECRET_SECRET_NAME:?Variable JWT_SECRET_SECRET_NAME manquante}
+    name: ${PASSWORD_PEPPER_KEY_SECRET_NAME:?Variable PASSWORD_PEPPER_KEY_SECRET_NAME manquante}
+  totp_encryption_key:
+    external: true
+    name: ${TOTP_ENCRYPTION_KEY_SECRET_NAME:?Variable TOTP_ENCRYPTION_KEY_SECRET_NAME manquante}
+  cwt_signing_key:
+    external: true
+    name: ${CWT_SIGNING_KEY_SECRET_NAME:?Variable CWT_SIGNING_KEY_SECRET_NAME manquante}
