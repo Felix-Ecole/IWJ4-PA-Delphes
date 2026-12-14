@@ -99,6 +99,7 @@ const links = [
   { to: '/admin', label: 'Dashboard' },
   { to: '/admin/dossiers', label: 'All Dossiers' },
   { to: '/admin/phases', label: 'Phase Management' },
+  { to: '/admin/users', label: 'Users' },
 ]
 
 const campaigns = ref([])
