@@ -1,0 +1,206 @@
+# Stack de production & démo publique Docker Swarm (docker stack deploy -c compose.swarm.yml delphes)
+
+services:
+  proxy:
+    image: caddy:alpine
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: udp
+        mode: host
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Variable APP_DOMAIN manquante}
+      FIGMA_DOMAIN: ${FIGMA_DOMAIN:?Variable FIGMA_DOMAIN manquante}
+      UMAMI_DOMAIN: ${UMAMI_DOMAIN:?Variable UMAMI_DOMAIN manquante}
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      TLS_CONFIG: ${TLS_CONFIG?}
+      FRONTEND_UPSTREAM: ${FRONTEND_UPSTREAM:?Variable FRONTEND_UPSTREAM manquante}
+      FIGMA_UPSTREAM: ${FIGMA_UPSTREAM:?Variable FIGMA_UPSTREAM manquante}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?Variable FRONTEND_IMAGE manquante}
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-}
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+
+  frontend-figma:
+    image: ${FIGMA_IMAGE:?Variable FIGMA_IMAGE manquante}
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_FIGMA_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_FIGMA_UMAMI_WEBSITE_ID:-}
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+
+  backend:
+    image: ${BACKEND_IMAGE:?Variable BACKEND_IMAGE manquante}
+    environment:
+      APP_ENV: production
+      DB_USER: ${POSTGRES_USER:?Variable POSTGRES_USER manquante}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      PASSWORD_PEPPER_KEY_FILE: /run/secrets/password_pepper_key
+      TOTP_ENCRYPTION_KEY_FILE: /run/secrets/totp_encryption_key
+      CWT_SIGNING_KEY_FILE: /run/secrets/cwt_signing_key
+      CORS_ORIGINS: ${CORS_ORIGINS:?Variable CORS_ORIGINS manquante}
+      UPLOAD_DIR: /app/uploads
+      GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      GLITCHTIP_TRACES_SAMPLE_RATE: ${GLITCHTIP_TRACES_SAMPLE_RATE:-0.0}
+    secrets:
+      - source: db_password
+        target: db_password
+      - source: password_pepper_key
+        target: password_pepper_key
+      - source: totp_encryption_key
+        target: totp_encryption_key
+      - source: cwt_signing_key
+        target: cwt_signing_key
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - delphes_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
+      POSTGRES_USER: ${POSTGRES_USER:?Variable POSTGRES_USER manquante}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - source: db_password
+        target: db_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - delphes_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Variable POSTGRES_USER manquante} -d ${POSTGRES_DB:?Variable POSTGRES_DB manquante}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  redis:
+    image: redis:alpine
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  glitchtip:
+    image: glitchtip/glitchtip:latest
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
+      REDIS_URL: redis://redis:6379/0
+      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${UMAMI_DB_PASSWORD:?Variable UMAMI_DB_PASSWORD manquante}@db:5432/${UMAMI_DB:?Variable UMAMI_DB manquante}
+      APP_SECRET: ${UMAMI_APP_SECRET:?Variable UMAMI_APP_SECRET manquante}
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+
+networks:
+  delphes_net:
+    driver: overlay
+
+volumes:
+  pgdata:
+  uploads_data:
+  caddy_data:
+  caddy_config:
+
+configs:
+  caddyfile:
+    file: ./Caddyfile
+
+secrets:
+  db_password:
+    external: true
+    name: ${DB_PASSWORD_SECRET_NAME:?Variable DB_PASSWORD_SECRET_NAME manquante}
+  password_pepper_key:
+    external: true
+    name: ${PASSWORD_PEPPER_KEY_SECRET_NAME:?Variable PASSWORD_PEPPER_KEY_SECRET_NAME manquante}
+  totp_encryption_key:
+    external: true
+    name: ${TOTP_ENCRYPTION_KEY_SECRET_NAME:?Variable TOTP_ENCRYPTION_KEY_SECRET_NAME manquante}
+  cwt_signing_key:
+    external: true
+    name: ${CWT_SIGNING_KEY_SECRET_NAME:?Variable CWT_SIGNING_KEY_SECRET_NAME manquante}

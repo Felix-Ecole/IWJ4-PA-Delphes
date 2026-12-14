@@ -1,0 +1,98 @@
+# Stack de développement local Delphes (PostgreSQL 18, backend unique, 2 frontends indépendants, observabilité optionnelle)
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
+      POSTGRES_USER: ${POSTGRES_USER:?Variable POSTGRES_USER manquante}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Variable POSTGRES_PASSWORD manquante}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Variable POSTGRES_USER manquante} -d ${POSTGRES_DB:?Variable POSTGRES_DB manquante}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${POSTGRES_PASSWORD:?Variable POSTGRES_PASSWORD manquante}@db:5432/${POSTGRES_DB:?Variable POSTGRES_DB manquante}
+      GENERATE_SCHEMAS: ${GENERATE_SCHEMAS:-true}
+      PASSWORD_PEPPER_KEY: ${PASSWORD_PEPPER_KEY:?Variable PASSWORD_PEPPER_KEY manquante}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Variable TOTP_ENCRYPTION_KEY manquante}
+      CWT_SIGNING_KEY: ${CWT_SIGNING_KEY:?Variable CWT_SIGNING_KEY manquante}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Variable CORS_ORIGINS manquante}
+      UPLOAD_DIR: /app/uploads
+      GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      GLITCHTIP_TRACES_SAMPLE_RATE: ${GLITCHTIP_TRACES_SAMPLE_RATE:-0.0}
+    volumes:
+      - uploads:/app/uploads
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-}
+    expose:
+      - "80"
+
+  frontend-figma:
+    build:
+      context: ../frontend-figma
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      VITE_GLITCHTIP_DSN: ${VITE_FIGMA_GLITCHTIP_DSN:-}
+      VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
+      VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-}
+      VITE_UMAMI_WEBSITE_ID: ${VITE_FIGMA_UMAMI_WEBSITE_ID:-}
+    expose:
+      - "80"
+
+  proxy:
+    image: caddy:alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+      - frontend-figma
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Variable APP_DOMAIN manquante}
+      FIGMA_DOMAIN: ${FIGMA_DOMAIN:?Variable FIGMA_DOMAIN manquante}
+      UMAMI_DOMAIN: ${UMAMI_DOMAIN:?Variable UMAMI_DOMAIN manquante}
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      TLS_CONFIG: ${TLS_CONFIG?}
+      FRONTEND_UPSTREAM: ${FRONTEND_UPSTREAM:?Variable FRONTEND_UPSTREAM manquante}
+      FIGMA_UPSTREAM: ${FIGMA_UPSTREAM:?Variable FIGMA_UPSTREAM manquante}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

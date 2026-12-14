@@ -1,0 +1,45 @@
+{$APP_DOMAIN} {
+	{$TLS_CONFIG}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy {
+			dynamic a {$FRONTEND_UPSTREAM} 80
+			lb_policy cookie
+		}
+	}
+}
+
+{$FIGMA_DOMAIN} {
+	{$TLS_CONFIG}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy {
+			dynamic a {$FIGMA_UPSTREAM} 80
+			lb_policy cookie
+		}
+	}
+}
+
+{$UMAMI_DOMAIN} {
+	{$TLS_CONFIG}
+
+	reverse_proxy umami:3000
+}
+
+{$GLITCHTIP_DOMAIN} {
+	{$TLS_CONFIG}
+
+	reverse_proxy glitchtip:8000
+}
+
+:80 {
+	abort
+}
