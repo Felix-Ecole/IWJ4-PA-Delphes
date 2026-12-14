@@ -8,6 +8,7 @@
           <h1 class="text-2xl font-medium">All Dossiers</h1>
           <p class="text-sm text-base-content/50 mt-1">{{ filteredDossiers.length }} dossiers</p>
         </div>
+        <p v-if="errorMessage" class="alert alert-error text-sm mb-4">{{ errorMessage }}</p>
 
         <div class="bg-base-100 rounded-xl border border-base-200">
           <div class="p-4 border-b border-base-200">
@@ -74,17 +75,17 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppBadge from '../../components/ui/AppBadge.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackDossiers } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 import { formatCurrency } from '../../utils/formatters'
 
 const { user, logout } = useAuth()
 const { get } = useApi()
 const search = ref('')
 const dossiers = ref([])
+const errorMessage = ref('')
 
 const activeUser = computed(
-  () => user.value || { name: 'Marie Leclerc', role: 'Commission Member', initials: 'ML' },
+  () => user.value || { name: '', role: 'Commission Member', initials: 'CM' },
 )
 
 const links = [
@@ -93,12 +94,11 @@ const links = [
 ]
 
 onMounted(async () => {
+  errorMessage.value = ''
   try {
     dossiers.value = await get('/dossiers')
   } catch (err) {
-    if (isBackendStubError(err)) {
-      dossiers.value = fallbackDossiers
-    }
+    errorMessage.value = err?.message || 'Failed to load dossiers'
   }
 })
 

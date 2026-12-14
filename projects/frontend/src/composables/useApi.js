@@ -12,11 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-export function isBackendStubError(err) {
-  return err instanceof ApiError && (err.status === 501 || err.status === 0 || err.status === 502 || err.status === 503)
-}
-
-function buildUrl(endpoint) {
+export function buildUrl(endpoint) {
   if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
     return endpoint
   }

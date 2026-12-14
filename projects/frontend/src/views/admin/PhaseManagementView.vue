@@ -64,7 +64,8 @@
         </div>
 
         <div class="flex justify-between items-center mt-6">
-          <span v-if="saveMessage" class="text-sm text-emerald-600">{{ saveMessage }}</span>
+          <span v-if="errorMessage" class="text-sm text-red-500">{{ errorMessage }}</span>
+          <span v-else-if="saveMessage" class="text-sm text-emerald-600">{{ saveMessage }}</span>
           <span v-else></span>
           <AppButton @click="save">Save phase settings</AppButton>
         </div>
@@ -79,15 +80,12 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
 import { useAuth } from '../../composables/useAuth'
-import { useApi, isBackendStubError } from '../../composables/useApi'
-import { fallbackCampaigns } from '../../mocks/fallbackData'
+import { useApi } from '../../composables/useApi'
 
 const { user, logout } = useAuth()
 const { get, put } = useApi()
 
-const activeUser = computed(
-  () => user.value || { name: 'Jean-François Morea', role: 'Super Admin', initials: 'JM' },
-)
+const activeUser = computed(() => user.value || { name: '', role: 'Super Admin', initials: 'SA' })
 
 const links = [
   { to: '/admin', label: 'Dashboard' },
@@ -125,45 +123,15 @@ const campaigns = ref([])
 const selectedCampaignId = ref(null)
 const phases = ref([])
 const saveMessage = ref('')
-
-const defaultPhases = (campaignId) => [
-  {
-    campaign_id: campaignId,
-    type: 'opening',
-    name: 'Opening phase',
-    status: 'Active',
-    start_date: '',
-    end_date: '',
-  },
-  {
-    campaign_id: campaignId,
-    type: 'review',
-    name: 'Review phase',
-    status: 'Upcoming',
-    start_date: '',
-    end_date: '',
-  },
-  {
-    campaign_id: campaignId,
-    type: 'closure',
-    name: 'Closure phase',
-    status: 'Upcoming',
-    start_date: '',
-    end_date: '',
-  },
-]
+const errorMessage = ref('')
 
 const loadPhases = async (campaignId) => {
   if (!campaignId) return
+  errorMessage.value = ''
   try {
     phases.value = await get(`/campaigns/${campaignId}/phases`)
   } catch (err) {
-    if (isBackendStubError(err)) {
-      const found = fallbackCampaigns.find((c) => c.id === campaignId)
-      phases.value = found?.phases?.length
-        ? JSON.parse(JSON.stringify(found.phases))
-        : defaultPhases(campaignId)
-    }
+    errorMessage.value = err?.message || 'Failed to load campaign phases'
   }
 }
 
@@ -173,21 +141,21 @@ watch(selectedCampaignId, (id) => {
 })
 
 onMounted(async () => {
+  errorMessage.value = ''
   try {
     campaigns.value = await get('/campaigns')
-  } catch (err) {
-    if (isBackendStubError(err)) {
-      campaigns.value = fallbackCampaigns
+    if (campaigns.value.length) {
+      selectedCampaignId.value = campaigns.value[0].id
     }
-  }
-  if (campaigns.value.length) {
-    selectedCampaignId.value = campaigns.value[0].id
+  } catch (err) {
+    errorMessage.value = err?.message || 'Failed to load campaigns'
   }
 })
 
 const save = async () => {
   if (!selectedCampaignId.value) return
   saveMessage.value = ''
+  errorMessage.value = ''
   const payload = {
     phases: phases.value.map((p) => ({
       type: p.type,
@@ -200,9 +168,7 @@ const save = async () => {
     phases.value = await put(`/campaigns/${selectedCampaignId.value}/phases`, payload)
     saveMessage.value = 'Phase settings saved.'
   } catch (err) {
-    if (isBackendStubError(err)) {
-      saveMessage.value = 'Phase settings prepared (backend stub).'
-    }
+    errorMessage.value = err?.message || 'Failed to save phase settings'
   }
 }
 </script>
