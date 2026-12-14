@@ -1,0 +1,12 @@
+{
+	"useTabs": true,
+	"tabWidth": 4,
+	"endOfLine": "lf",
+	"vueIndentScriptAndStyle": true,
+	"htmlWhitespaceSensitivity": "ignore",
+	"printWidth": 2000,
+	"quoteProps": "consistent",
+	"singleQuote": true,
+	"semi": true,
+	"trailingComma": "none"
+}

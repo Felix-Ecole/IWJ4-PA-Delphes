@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+@plugin 'daisyui';
+
+@plugin 'daisyui/theme' {
+	name: 'custom';
+	default: true;
+	prefersdark: false;
+	color-scheme: light;
+	--color-base-100: #ffffff;
+	--color-base-200: #f9f9ff;
+	--color-base-300: #dce2f3;
+	--color-base-content: #2a313d;
+	--color-primary: #2a313d;
+	--color-primary-content: #ffffff;
+	--color-secondary: #d3daea;
+	--color-secondary-content: #2a313d;
+	--color-accent: #235cb1;
+	--color-accent-content: #ffffff;
+	--color-neutral: #161b22;
+	--color-neutral-content: #ffffff;
+	--color-info: #235cb1;
+	--color-info-content: #ffffff;
+	--color-success: #1b7a4c;
+	--color-success-content: #ffffff;
+	--color-warning: #c28c00;
+	--color-warning-content: #ffffff;
+	--color-error: #ba1a1a;
+	--color-error-content: #ffffff;
+}
+
+@theme {
+	--font-sans: 'Inter', Calibri, sans-serif;
+
+	--shadow-md: 0px 4px 8px #2a313d14;
+
+	--color-primary-dark: #161b22;
+	--color-primary: #2a313d;
+	--color-primary-light: #3e4755;
+	--color-primary-lighter: #555f6d;
+
+	--color-secondary-dark: #99a7c4;
+	--color-secondary: #d3daea;
+	--color-secondary-light: #dce2f3;
+	--color-secondary-lighter: #e2e8f8;
+	--color-secondary-lightest: #f0f3ff;
+	--color-secondary-highlight: #f9f9ff;
+	--color-secondary-ultralight: #ffffff;
+
+	--color-green-dark: #0f5533;
+	--color-green: #1b7a4c;
+	--color-green-light: #48bb78;
+	--color-green-lighter: #c6f6d5;
+
+	--color-red-dark: #911313;
+	--color-red: #ba1a1a;
+	--color-red-light: #ea5252;
+	--color-red-lighter: #ffcccc;
+
+	--color-yellow-dark: #8f6700;
+	--color-yellow: #c28c00;
+	--color-yellow-light: #f9bc3e;
+	--color-yellow-lighter: #ffdaa0;
+
+	--color-blue-dark: #004492;
+	--color-blue: #235cb1;
+	--color-blue-light: #6495ed;
+	--color-blue-lighter: #acc7ff;
+
+	--text-title-sm: 20px;
+	--text-title-sm--line-height: 28px;
+	--text-title-sm--letter-spacing: 0.01em;
+	--text-title-sm--font-weight: 600;
+
+	--text-title-md: 24px;
+	--text-title-md--line-height: 32px;
+	--text-title-md--letter-spacing: 0.01em;
+	--text-title-md--font-weight: 600;
+
+	--text-title-lg: 32px;
+	--text-title-lg--line-height: 40px;
+	--text-title-lg--letter-spacing: 0.01em;
+	--text-title-lg--font-weight: 600;
+
+	--text-text-sm: 14px;
+	--text-text-sm--line-height: 20px;
+	--text-text-sm--letter-spacing: 0em;
+	--text-text-sm--font-weight: 400;
+
+	--text-text-md: 16px;
+	--text-text-md--line-height: 24px;
+	--text-text-md--letter-spacing: 0em;
+	--text-text-md--font-weight: 400;
+
+	--text-text-lg: 18px;
+	--text-text-lg--line-height: 28px;
+	--text-text-lg--letter-spacing: 0em;
+	--text-text-lg--font-weight: 400;
+
+	--text-label-sm: 11px;
+	--text-label-sm--line-height: 16px;
+	--text-label-sm--letter-spacing: 0.03em;
+	--text-label-sm--font-weight: 400;
+
+	--text-label-md: 12px;
+	--text-label-md--line-height: 18px;
+	--text-label-md--letter-spacing: 0.02em;
+	--text-label-md--font-weight: 500;
+
+	--text-label-lg: 14px;
+	--text-label-lg--line-height: 20px;
+	--text-label-lg--letter-spacing: 0.01em;
+	--text-label-lg--font-weight: 600;
+}
+
+@layer base {
+	html,
+	body {
+		@apply bg-secondary-highlight text-primary antialiased;
+		font-family: var(--font-sans);
+		min-height: 100dvh;
+	}
+}
+
+@layer components {
+	/* Cartes standards */
+	.app-card {
+		@apply bg-white rounded-xl border border-secondary-light/60 shadow-md transition-all duration-150;
+	}
+
+	.app-card-hover {
+		@apply hover:border-blue-light/50 hover:shadow-lg;
+	}
+
+	/* Champs de saisie */
+	.input-custom {
+		@apply w-full bg-white border border-secondary-dark/40 rounded-lg px-4 py-2 text-text-md text-primary placeholder:text-primary-lighter/60 focus:outline-none focus:ring-2 focus:ring-blue/30 focus:border-blue transition-all duration-150;
+	}
+
+	.input-custom-error {
+		@apply border-red focus:ring-red/30 focus:border-red;
+	}
+
+	/* Pastilles de statut */
+	.badge-status {
+		@apply inline-flex items-center px-3 py-1 rounded-full text-label-md font-medium;
+	}
+
+	.badge-open,
+	.badge-approved,
+	.badge-active {
+		@apply bg-green-lighter text-green-dark;
+	}
+
+	.badge-closed,
+	.badge-pending,
+	.badge-warning {
+		@apply bg-yellow-lighter text-yellow-dark;
+	}
+
+	.badge-done,
+	.badge-info,
+	.badge-upcoming {
+		@apply bg-secondary-lighter text-primary-light;
+	}
+
+	.badge-rejected,
+	.badge-error {
+		@apply bg-red-lighter text-red-dark;
+	}
+}
