@@ -1,11 +1,13 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
-    <AppSidebar :links="links" :user="activeUser" @logout="logout" />
+    <AppSidebar :links="links" :user="activeUser" :dark="isAdmin" @logout="logout" />
     <main class="flex-1 flex flex-col">
-      <AppTopbar title="Review Queue" :userName="activeUser.name" />
-      <div v-if="loading" class="flex-1 p-8 text-sm text-base-content/50">Loading dossier...</div>
+      <AppTopbar :title="isAdmin ? 'Dossier Detail' : 'Review Queue'" :userName="activeUser.name" :dark="isAdmin" />
+      <div v-if="loading && !dossier" class="flex-1 p-8 text-sm text-base-content/50">
+        Loading dossier...
+      </div>
       <div v-else-if="!dossier" class="flex-1 p-8 text-sm text-base-content/50">
-        Dossier not found.
+        {{ actionError || 'Dossier not found.' }}
       </div>
       <div v-else class="flex-1 p-8 flex gap-6">
         <div class="flex-1 flex flex-col gap-4">
@@ -82,6 +84,35 @@
               </div>
             </div>
           </div>
+
+          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
+            <p class="text-xs text-base-content/40 font-medium mb-3">
+              COMMISSION COMMENTS & DECISIONS ({{ comments.length }})
+            </p>
+            <div v-if="!comments.length" class="text-sm text-base-content/40">
+              No comments yet.
+            </div>
+            <div v-else class="flex flex-col gap-3">
+              <div
+                v-for="entry in comments"
+                :key="entry.id"
+                class="p-3 rounded-lg bg-base-200 border border-base-300 text-sm"
+              >
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="font-medium">{{ entry.reviewer_name }}</span>
+                  <div class="flex items-center gap-2">
+                    <AppBadge v-if="entry.decision" :variant="entry.decision.toLowerCase()">
+                      {{ entry.decision }}
+                    </AppBadge>
+                    <span class="text-xs text-base-content/50">
+                      {{ formatDate(entry.created_at) }}
+                    </span>
+                  </div>
+                </div>
+                <p v-if="entry.comment" class="text-base-content/80">{{ entry.comment }}</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="w-72 flex flex-col gap-4">
@@ -98,7 +129,11 @@
               </div>
               <div class="flex justify-between">
                 <span class="text-base-content/60">Remaining</span>
-                <strong style="color: #00C68D">
+                <strong
+                  :style="{
+                    color: (dossier.campaign?.remaining_budget ?? 0) < 0 ? '#ef4444' : '#00C68D',
+                  }"
+                >
                   {{ formatCurrency(dossier.campaign?.remaining_budget) }}
                 </strong>
               </div>
@@ -113,33 +148,45 @@
             <p class="text-xs text-base-content/40 mt-1">{{ budgetPercent }}% of campaign budget</p>
           </div>
 
-          <div class="bg-base-100 rounded-xl p-6 border border-base-200">
-            <p class="text-xs text-base-content/40 font-medium mb-3">COMMISSION COMMENT</p>
-            <textarea
-              class="textarea w-full bg-base-200 border border-base-300 text-sm"
-              rows="4"
-              placeholder="Add a comment or justification for your decision..."
-              v-model="comment"
-            ></textarea>
-          </div>
+          <template v-if="isCommission">
+            <div class="bg-base-100 rounded-xl p-6 border border-base-200 flex flex-col gap-3">
+              <p class="text-xs text-base-content/40 font-medium">COMMISSION COMMENT</p>
+              <textarea
+                class="textarea w-full bg-base-200 border border-base-300 text-sm"
+                rows="4"
+                placeholder="Add a comment or justification for your decision..."
+                v-model="comment"
+              ></textarea>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm w-full rounded-xl font-medium"
+                :disabled="!comment.trim() || postingComment"
+                @click="postComment"
+              >
+                {{ postingComment ? 'Posting...' : 'Post comment' }}
+              </button>
+            </div>
 
-          <p v-if="actionError" class="text-xs text-red-500">{{ actionError }}</p>
+            <p v-if="actionError" class="text-xs text-red-500">{{ actionError }}</p>
 
-          <button
-            class="btn w-full rounded-xl text-white font-medium"
-            style="background: #00C68D; border: none"
-            @click="decide('Approved')"
-          >
-            ✓ Approve dossier
-          </button>
+            <template v-if="dossier.status === 'Pending'">
+              <button
+                class="btn w-full rounded-xl text-white font-medium"
+                style="background: #00C68D; border: none"
+                @click="decide('Approved')"
+              >
+                ✓ Approve dossier
+              </button>
 
-          <button
-            class="btn w-full rounded-xl font-medium"
-            style="color: #ef4444; background: white; border: 1px solid #fca5a5"
-            @click="decide('Rejected')"
-          >
-            ✗ Reject dossier
-          </button>
+              <button
+                class="btn w-full rounded-xl font-medium"
+                style="color: #ef4444; background: white; border: 1px solid #fca5a5"
+                @click="decide('Rejected')"
+              >
+                ✗ Reject dossier
+              </button>
+            </template>
+          </template>
         </div>
       </div>
     </main>
@@ -158,10 +205,12 @@ import { formatCurrency, formatDate } from '../../utils/formatters'
 
 const route = useRoute()
 const router = useRouter()
-const { user, isAdmin, logout } = useAuth()
+const { user, isAdmin, isCommission, logout } = useAuth()
 const { get, post, downloadBlob, loading } = useApi()
 const comment = ref('')
 const dossier = ref(null)
+const comments = ref([])
+const postingComment = ref(false)
 const actionError = ref('')
 
 const activeUser = computed(
@@ -176,6 +225,7 @@ const links = computed(() =>
         { to: '/admin', label: 'Dashboard' },
         { to: '/admin/dossiers', label: 'All Dossiers' },
         { to: '/admin/phases', label: 'Phase Management' },
+        { to: '/admin/users', label: 'Users' },
       ]
     : [
         { to: '/commission', label: 'Review Queue' },
@@ -193,7 +243,12 @@ onMounted(async () => {
   const id = Number(route.params.id)
   actionError.value = ''
   try {
-    dossier.value = await get(`/dossiers/${id}`)
+    const [detail, commentsList] = await Promise.all([
+      get(`/dossiers/${id}`),
+      get(`/dossiers/${id}/comments`),
+    ])
+    dossier.value = detail
+    comments.value = commentsList || []
   } catch (err) {
     actionError.value = err?.message || 'Failed to load dossier'
   }
@@ -205,6 +260,23 @@ const handleDownload = async (file) => {
     await downloadBlob(file.download_url, file.filename)
   } catch (err) {
     actionError.value = err?.message || 'Failed to download attachment'
+  }
+}
+
+const postComment = async () => {
+  if (!dossier.value || !comment.value.trim()) return
+  actionError.value = ''
+  postingComment.value = true
+  try {
+    const created = await post(`/dossiers/${dossier.value.id}/comments`, {
+      comment: comment.value.trim(),
+    })
+    comments.value.push(created)
+    comment.value = ''
+  } catch (err) {
+    actionError.value = err?.message || 'Unable to post comment'
+  } finally {
+    postingComment.value = false
   }
 }
 

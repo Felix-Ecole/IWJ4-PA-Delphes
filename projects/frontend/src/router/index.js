@@ -50,6 +50,11 @@ const router = createRouter({
       meta: { requiresAuth: true, roles: ['Super Admin'] },
     },
     {
+      path: '/admin/users',
+      component: () => import('../views/admin/UsersView.vue'),
+      meta: { requiresAuth: true, roles: ['Super Admin'] },
+    },
+    {
       path: '/commission',
       component: () => import('../views/commission/CommissionView.vue'),
       meta: { requiresAuth: true, roles: ['Commission Member'] },
