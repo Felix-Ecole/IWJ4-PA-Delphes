@@ -147,6 +147,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 120s
     deploy:
       replicas: 1
       restart_policy:
@@ -178,7 +179,7 @@ services:
 
   glitchtip-worker:
     image: glitchtip/glitchtip:latest
-    command: ./bin/run-celery-with-beat.sh
+    command: ./bin/run-worker.sh
     environment:
       DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}

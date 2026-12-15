@@ -1,15 +1,12 @@
 name: Release
 
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('Manual Deployment ({0})', github.ref_name) || format('Release {0}', github.ref_name) }}"
+
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag existant à déployer sur Swarm (ex. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
 
 permissions:
   contents: write
@@ -112,7 +109,7 @@ jobs:
               "${BASE}:${{ github.ref_name }}-arm64"
           done
 
-      - name: Merge main
+      - name: Merge main and align release tag
         run: |
           git config user.name "Felix-Ecole"
           git config user.email "felix.ecole@laposte.net"
@@ -120,7 +117,9 @@ jobs:
           git checkout -B main origin/main
           git merge --no-ff -m "release: ${{ github.ref_name }} (run #${{ github.run_number }})" origin/backend origin/frontend origin/frontend-figma origin/proxy
           git push origin main
-#
+          git tag -f "${{ github.ref_name }}" HEAD
+          git push -f origin "refs/tags/${{ github.ref_name }}"
+
   deploy:
     needs: publish
     if: always() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
@@ -129,7 +128,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "latest")
+          fi
+          echo "value=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Deploying tag: ${TAG}"
 
       - name: Deploy Swarm stack
         env:
@@ -137,7 +147,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           PORT="${SSH_PORT:-22}"
