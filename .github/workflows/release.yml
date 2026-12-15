@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag existant à déployer sur Swarm (ex. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
 
 permissions:
   contents: write
@@ -11,6 +17,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'push'
     strategy:
       matrix:
         include:
@@ -27,13 +34,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Normalize GHCR owner to lowercase
+        id: meta
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
       - name: Merge release staging locally
         run: |
           git config user.name "Felix-Ecole"
           git config user.email "felix.ecole@laposte.net"
           git fetch origin main backend frontend frontend-figma proxy
           git checkout -B release-staging origin/main
-          git merge --no-ff -m "release: ${{ github.ref_name }}" origin/backend origin/frontend origin/frontend-figma origin/proxy
+          git merge --no-ff -m "release: ${{ github.ref_name }} (run #${{ github.run_number }})" origin/backend origin/frontend origin/frontend-figma origin/proxy
 
       - uses: docker/setup-buildx-action@v3
 
@@ -49,7 +60,7 @@ jobs:
           context: projects/backend
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-backend:${{ github.ref_name }}-${{ matrix.arch }}
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-backend:${{ github.ref_name }}-${{ matrix.arch }}
           cache-from: type=gha,scope=backend-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=backend-${{ matrix.arch }}
 
@@ -59,7 +70,7 @@ jobs:
           context: projects/frontend
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-frontend:${{ github.ref_name }}-${{ matrix.arch }}
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-frontend:${{ github.ref_name }}-${{ matrix.arch }}
           cache-from: type=gha,scope=frontend-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=frontend-${{ matrix.arch }}
 
@@ -69,11 +80,12 @@ jobs:
           context: projects/frontend-figma
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-frontend-figma:${{ github.ref_name }}-${{ matrix.arch }}
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-frontend-figma:${{ github.ref_name }}-${{ matrix.arch }}
           cache-from: type=gha,scope=frontend-figma-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=frontend-figma-${{ matrix.arch }}
 
   publish:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
 
@@ -90,8 +102,9 @@ jobs:
 
       - name: Create multi-arch manifests
         run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           for svc in backend frontend frontend-figma; do
-            BASE="ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-${svc}"
+            BASE="ghcr.io/${OWNER}/iwj4-pa-delphes-${svc}"
             docker buildx imagetools create \
               -t "${BASE}:${{ github.ref_name }}" \
               -t "${BASE}:latest" \
@@ -105,11 +118,12 @@ jobs:
           git config user.email "felix.ecole@laposte.net"
           git fetch origin main backend frontend frontend-figma proxy
           git checkout -B main origin/main
-          git merge --no-ff -m "release: ${{ github.ref_name }}" origin/backend origin/frontend origin/frontend-figma origin/proxy
+          git merge --no-ff -m "release: ${{ github.ref_name }} (run #${{ github.run_number }})" origin/backend origin/frontend origin/frontend-figma origin/proxy
           git push origin main
-
+#
   deploy:
     needs: publish
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
     runs-on: ubuntu-latest
 
     steps:
@@ -120,19 +134,30 @@ jobs:
       - name: Deploy Swarm stack
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SWARM_HOST: ${{ secrets.SWARM_HOST }}
-          SWARM_USER: ${{ secrets.SWARM_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          PORT="${SSH_PORT:-22}"
           mkdir -p ~/.ssh
-          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$SWARM_HOST" >> ~/.ssh/known_hosts
-          scp projects/proxy/compose.swarm.yml projects/proxy/Caddyfile "${SWARM_USER}@${SWARM_HOST}:~/delphes/"
-          ssh "${SWARM_USER}@${SWARM_HOST}" "
-            cd ~/delphes && \
-            set -a && . ./.env && set +a && \
-            BACKEND_IMAGE=ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-backend:${{ github.ref_name }} \
-            FRONTEND_IMAGE=ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-frontend:${{ github.ref_name }} \
-            FIGMA_IMAGE=ghcr.io/${{ github.repository_owner }}/iwj4-pa-delphes-frontend-figma:${{ github.ref_name }} \
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          SSH_OPTS="-4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new"
+
+          echo ">> Copying compose.swarm.yml, Caddyfile and init-observability-dbs.sh to ~/delphes/"
+          scp -P "$PORT" $SSH_OPTS projects/proxy/compose.swarm.yml projects/proxy/Caddyfile projects/proxy/init-observability-dbs.sh "${SSH_USER}@${SSH_HOST}:~/delphes/"
+
+          echo ">> Deploying Swarm stack delphes (${RELEASE_TAG})"
+          ssh -p "$PORT" $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "
+            set -e
+            cd ~/delphes
+            set -a && . ./.env && set +a
+            BACKEND_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-backend:${RELEASE_TAG} \
+            FRONTEND_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-frontend:${RELEASE_TAG} \
+            FIGMA_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-frontend-figma:${RELEASE_TAG} \
             docker stack deploy -c compose.swarm.yml delphes
           "
