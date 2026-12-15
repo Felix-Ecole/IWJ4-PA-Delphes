@@ -44,3 +44,22 @@ class LogoutResponse(BaseModel):
 	"""Confirmation de déconnexion."""
 
 	success: bool = True
+
+
+class ForgotPasswordRequest(BaseModel):
+	"""Demande de lien de réinitialisation de mot de passe par email."""
+
+	email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+	"""Application d'un nouveau mot de passe via un jeton temporaire."""
+
+	token: str = Field(min_length=10)
+	new_password: str = Field(min_length=6)
+
+
+class MessageResponse(BaseModel):
+	"""Réponse textuelle générique."""
+
+	message: str

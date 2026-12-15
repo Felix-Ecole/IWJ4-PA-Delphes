@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -36,6 +37,7 @@ from app.services.dossiers import (
 	serialize_dossier_detail,
 	serialize_dossier_list_item,
 )
+from app.services.mailer import send_dossier_status_email
 
 router = APIRouter(tags=["Dossiers"])
 
@@ -200,6 +202,14 @@ async def submit_decision(
 		await dossier.save()
 
 	refreshed = await get_dossier_or_404(dossier.id)
+	await asyncio.to_thread(
+		send_dossier_status_email,
+		refreshed.author.email,
+		refreshed.author.name,
+		refreshed.title,
+		payload.decision.value,
+		payload.comment,
+	)
 	return await serialize_dossier_detail(refreshed)
 
 
