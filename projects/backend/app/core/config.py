@@ -56,7 +56,7 @@ class Settings(BaseSettings):
 	db_host: str = "postgres"
 	db_port: int = 5432
 	db_name: str = "delphes"
-	generate_schemas: bool = False
+	generate_schemas: bool = True
 
 	# 3 clés cryptographiques distinctes de 32 octets (env ou *_FILE Docker Secrets)
 	password_pepper_key: str = _DEV_PASSWORD_PEPPER_HEX
