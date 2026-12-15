@@ -89,6 +89,24 @@ export const useAuthStore = defineStore('auth', () => {
 		challengeToken.value = null;
 	};
 
+	const requestPasswordReset = async (email: string): Promise<{ message: string }> => {
+		const api = useApi();
+		return await api.post<{ message: string }>(
+			'/auth/forgot-password',
+			{ email },
+			{ skipAuthRedirect: true }
+		);
+	};
+
+	const confirmPasswordReset = async (token: string, newPassword: string): Promise<{ message: string }> => {
+		const api = useApi();
+		return await api.post<{ message: string }>(
+			'/auth/reset-password',
+			{ token, new_password: newPassword },
+			{ skipAuthRedirect: true }
+		);
+	};
+
 	const clearLocalSession = () => {
 		currentUser.value = null;
 		accessToken.value = null;
@@ -127,6 +145,8 @@ export const useAuthStore = defineStore('auth', () => {
 		setupTotp,
 		enableTotp,
 		cancel2FA,
+		requestPasswordReset,
+		confirmPasswordReset,
 		logout
 	};
 });
