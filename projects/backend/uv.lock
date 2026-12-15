@@ -245,6 +245,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "sentry-sdk" },
     { name = "tortoise-orm" },
+    { name = "tzdata" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "winuvloop" },
 ]
@@ -257,7 +258,6 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "ruff" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
 
 [package.metadata]
@@ -272,6 +272,7 @@ requires-dist = [
     { name = "python-multipart", specifier = "==0.0.34" },
     { name = "sentry-sdk", specifier = ">=2.20.0" },
     { name = "tortoise-orm", specifier = "==1.1.9" },
+    { name = "tzdata", specifier = "==2026.6" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.56.0" },
     { name = "winuvloop", specifier = "==0.2.5" },
 ]
@@ -284,7 +285,6 @@ dev = [
     { name = "pytest-asyncio", specifier = "==1.5.0" },
     { name = "pytest-cov", specifier = "==7.0.0" },
     { name = "ruff", specifier = "==0.17.6" },
-    { name = "tzdata", marker = "sys_platform == 'win32'", specifier = "==2026.6" },
 ]
 
 [[package]]

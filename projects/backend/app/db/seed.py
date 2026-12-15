@@ -354,9 +354,10 @@ async def seed_database() -> None:
 
 
 async def main() -> None:
-	"""Point d'entrée CLI pour exécuter le seed sur la base configurée."""
+	"""Point d'entrée CLI pour initialiser le schéma (safe) et exécuter le seed."""
 	await Tortoise.init(config=TORTOISE_ORM)
 	try:
+		await Tortoise.generate_schemas(safe=True)
 		await seed_database()
 	finally:
 		await Tortoise.close_connections()

@@ -127,6 +127,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
       POSTGRES_USER: ${POSTGRES_USER:?Variable POSTGRES_USER manquante}
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      GLITCHTIP_DB: ${GLITCHTIP_DB:-glitchtip}
+      GLITCHTIP_DB_PASSWORD: ${GLITCHTIP_DB_PASSWORD:-}
+      UMAMI_DB: ${UMAMI_DB:-umami}
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:-}
+    configs:
+      - source: init_obs_dbs
+        target: /docker-entrypoint-initdb.d/init-observability-dbs.sh
+        mode: 0555
     secrets:
       - source: db_password
         target: db_password
@@ -156,7 +164,23 @@ services:
   glitchtip:
     image: glitchtip/glitchtip:latest
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
+      REDIS_URL: redis://redis:6379/0
+      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  glitchtip-worker:
+    image: glitchtip/glitchtip:latest
+    command: ./bin/run-celery-with-beat.sh
+    environment:
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
       REDIS_URL: redis://redis:6379/0
       GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
@@ -171,7 +195,7 @@ services:
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${UMAMI_DB_PASSWORD:?Variable UMAMI_DB_PASSWORD manquante}@db:5432/${UMAMI_DB:?Variable UMAMI_DB manquante}
+      DATABASE_URL: postgres://umami:${UMAMI_DB_PASSWORD:?Variable UMAMI_DB_PASSWORD manquante}@db:5432/${UMAMI_DB:?Variable UMAMI_DB manquante}
       APP_SECRET: ${UMAMI_APP_SECRET:?Variable UMAMI_APP_SECRET manquante}
     networks:
       - delphes_net
@@ -207,6 +231,8 @@ volumes:
 configs:
   caddyfile:
     file: ./Caddyfile
+  init_obs_dbs:
+    file: ./init-observability-dbs.sh
 
 secrets:
   db_password:
