@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentUser
@@ -14,14 +16,18 @@ from app.core.security import (
 )
 from app.models.user import User
 from app.schemas.auth import (
+	ForgotPasswordRequest,
 	LoginRequest,
 	LoginResponse,
 	LogoutResponse,
+	MessageResponse,
+	ResetPasswordRequest,
 	TotpEnableRequest,
 	TotpSetupResponse,
 	TotpVerifyRequest,
 )
 from app.schemas.user import UserRead
+from app.services.mailer import send_password_reset_email
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -167,3 +173,56 @@ async def logout() -> LogoutResponse:
 	return LogoutResponse(success=True)
 
 
+@router.post("/forgot-password", response_model=MessageResponse)
+async def forgot_password(payload: ForgotPasswordRequest) -> MessageResponse:
+	"""Génère un jeton de réinitialisation (15 min) et l'envoie via SMTP/Mailpit."""
+	user = await User.get_or_none(email=payload.email)
+	if user is not None and user.is_active:
+		reset_token = create_access_token(
+			subject=str(user.id),
+			scope="password_reset",
+			expires_minutes=15,
+		)
+		await asyncio.to_thread(send_password_reset_email, user.email, user.name, reset_token)
+	return MessageResponse(
+		message=(
+			"Si un compte actif correspond à cet email, un lien de réinitialisation a été envoyé."
+		)
+	)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+async def reset_password(payload: ResetPasswordRequest) -> MessageResponse:
+	"""Réinitialise le mot de passe après validation du jeton temporaire."""
+	try:
+		claims = decode_access_token(payload.token)
+	except ValueError as exc:
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="Invalid or expired reset token",
+		) from exc
+
+	if claims.get("scope") != "password_reset":
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="Invalid reset token scope",
+		)
+
+	try:
+		user_id = int(str(claims.get("sub")))
+	except (TypeError, ValueError) as exc:
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="Invalid reset token subject",
+		) from exc
+
+	user = await User.get_or_none(id=user_id)
+	if user is None or not user.is_active:
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="User inactive or not found",
+		)
+
+	user.password_hash = hash_password(payload.new_password)
+	await user.save()
+	return MessageResponse(message="Mot de passe réinitialisé avec succès.")
