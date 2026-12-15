@@ -81,6 +81,20 @@ export const useAuthStore = defineStore('auth', () => {
     challengeToken.value = null
   }
 
+  const requestPasswordReset = async (email) => {
+    const api = useApi()
+    return await api.post('/auth/forgot-password', { email }, { skipAuthRedirect: true })
+  }
+
+  const confirmPasswordReset = async (token, newPassword) => {
+    const api = useApi()
+    return await api.post(
+      '/auth/reset-password',
+      { token, new_password: newPassword },
+      { skipAuthRedirect: true },
+    )
+  }
+
   const logout = async () => {
     const api = useApi()
     try {
@@ -113,6 +127,8 @@ export const useAuthStore = defineStore('auth', () => {
     setupTotp,
     enableTotp,
     cancelTotpStep,
+    requestPasswordReset,
+    confirmPasswordReset,
     logout,
   }
 })
