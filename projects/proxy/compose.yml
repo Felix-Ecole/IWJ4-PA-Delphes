@@ -35,6 +35,10 @@ services:
       UPLOAD_DIR: /app/uploads
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
       GLITCHTIP_TRACES_SAMPLE_RATE: ${GLITCHTIP_TRACES_SAMPLE_RATE:-0.0}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@delphes.home.svdv.fr}
+      APP_PUBLIC_URL: https://${APP_DOMAIN:?Variable APP_DOMAIN manquante}
     volumes:
       - uploads:/app/uploads
     expose:
@@ -90,6 +94,52 @@ services:
       - "443:443"
       - "443:443/udp"
 
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+    expose:
+      - "1025"
+
+  # ----------------------------------------------------------------------------
+  # Services d'observabilité optionnels (activés via COMPOSE_PROFILES dans .env)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:alpine
+    profiles: ["glitchtip"]
+    restart: unless-stopped
+
+  glitchtip:
+    image: glitchtip/glitchtip:latest
+    profiles: ["glitchtip"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${POSTGRES_PASSWORD:?Variable POSTGRES_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
+      REDIS_URL: redis://redis:6379/0
+      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
+    expose:
+      - "8000"
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    profiles: ["umami"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${POSTGRES_PASSWORD:?Variable POSTGRES_PASSWORD manquante}@db:5432/${UMAMI_DB:?Variable UMAMI_DB manquante}
+      APP_SECRET: ${UMAMI_APP_SECRET:?Variable UMAMI_APP_SECRET manquante}
+    expose:
+      - "3000"
 
 volumes:
   pgdata:

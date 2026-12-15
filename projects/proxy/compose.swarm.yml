@@ -89,6 +89,10 @@ services:
       UPLOAD_DIR: /app/uploads
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
       GLITCHTIP_TRACES_SAMPLE_RATE: ${GLITCHTIP_TRACES_SAMPLE_RATE:-0.0}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@delphes.home.svdv.fr}
+      APP_PUBLIC_URL: https://${APP_DOMAIN:?Variable APP_DOMAIN manquante}
     secrets:
       - source: db_password
         target: db_password
@@ -176,6 +180,19 @@ services:
       restart_policy:
         condition: on-failure
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - target: 8025
+        published: 8025
+        protocol: tcp
+        mode: host
+    networks:
+      - delphes_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
 
 networks:
   delphes_net:
