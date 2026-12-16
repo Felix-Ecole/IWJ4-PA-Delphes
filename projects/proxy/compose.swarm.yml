@@ -38,7 +38,7 @@ services:
         condition: on-failure
 
   frontend:
-    image: ${FRONTEND_IMAGE:?Variable FRONTEND_IMAGE manquante}
+    image: ${FRONTEND_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-frontend:latest}
     environment:
       VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
       VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
@@ -56,7 +56,7 @@ services:
         condition: on-failure
 
   frontend-figma:
-    image: ${FIGMA_IMAGE:?Variable FIGMA_IMAGE manquante}
+    image: ${FIGMA_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-frontend-figma:latest}
     environment:
       VITE_GLITCHTIP_DSN: ${VITE_FIGMA_GLITCHTIP_DSN:-}
       VITE_GLITCHTIP_TRACES_SAMPLE_RATE: ${VITE_GLITCHTIP_TRACES_SAMPLE_RATE:-0}
@@ -74,7 +74,7 @@ services:
         condition: on-failure
 
   backend:
-    image: ${BACKEND_IMAGE:?Variable BACKEND_IMAGE manquante}
+    image: ${BACKEND_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-backend:latest}
     environment:
       APP_ENV: production
       DB_USER: ${POSTGRES_USER:?Variable POSTGRES_USER manquante}
