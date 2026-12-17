@@ -5,7 +5,6 @@ from functools import partial
 
 from beartype import BeartypeConf, BeartypeViolationVerbosity
 from beartype import beartype as _beartype
-from beartype._data.typing.datatyping import BeartypeReturn
 from beartype.claw import (
 	beartype_all as _beartype_all,
 )
@@ -26,7 +25,7 @@ DEFAULT_CONF = BeartypeConf(
 )
 
 # Décorateur unitaire préconfiguré pour les fonctions et classes isolées
-beartype: BeartypeReturn = partial(_beartype, conf=DEFAULT_CONF)
+beartype = _beartype(conf=DEFAULT_CONF)
 
 # Hooks d'importation préconfigurés pour instrumenter des packages entiers au chargement
 beartype_this_package = partial(_beartype_this_package, conf=DEFAULT_CONF)

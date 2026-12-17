@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from datetime import date, timedelta
+from email.message import EmailMessage
 from unittest.mock import MagicMock, patch
 
+import pytest
 from httpx import AsyncClient
 
 from app.core.config import get_settings
@@ -22,12 +24,12 @@ def test_send_email_noop_when_smtp_host_empty() -> None:
 async def test_forgot_and_reset_password_flow(
 	client: AsyncClient,
 	role_users: dict[str, User],
-	monkeypatch: object,
+	monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	monkeypatch.setenv("SMTP_HOST", "mailpit")  # type: ignore[attr-defined]
+	monkeypatch.setenv("SMTP_HOST", "mailpit")
 	get_settings.cache_clear()
 
-	sent_messages: list[object] = []
+	sent_messages: list[EmailMessage] = []
 	smtp_instance = MagicMock()
 	smtp_instance.send_message.side_effect = lambda msg: sent_messages.append(msg)
 	smtp_cm = MagicMock()
@@ -42,7 +44,7 @@ async def test_forgot_and_reset_password_flow(
 			)
 			assert forgot_res.status_code == 200
 			assert len(sent_messages) == 1
-			email_body = sent_messages[0].get_content()  # type: ignore[attr-defined]
+			email_body = sent_messages[0].get_content()
 
 			# Extraire le token depuis la ligne "Jeton (valable 15 minutes) : <token>"
 			token_line = next(
@@ -81,7 +83,7 @@ async def test_commission_decision_sends_status_notification_email(
 	client: AsyncClient,
 	as_user: Callable[[User | None], None],
 	role_users: dict[str, User],
-	monkeypatch: object,
+	monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	campaign = await Campaign.create(
 		name="Mail Notification Campaign",
@@ -105,9 +107,9 @@ async def test_commission_decision_sends_status_notification_email(
 		status=DossierStatus.PENDING,
 	)
 
-	monkeypatch.setenv("SMTP_HOST", "mailpit")  # type: ignore[attr-defined]
+	monkeypatch.setenv("SMTP_HOST", "mailpit")
 	get_settings.cache_clear()
-	sent_messages: list[object] = []
+	sent_messages: list[EmailMessage] = []
 	smtp_instance = MagicMock()
 	smtp_instance.send_message.side_effect = lambda msg: sent_messages.append(msg)
 	smtp_cm = MagicMock()
@@ -123,8 +125,8 @@ async def test_commission_decision_sends_status_notification_email(
 			assert res.status_code == 200
 			assert len(sent_messages) == 1
 			msg = sent_messages[0]
-			assert msg["To"] == role_users["employee_team"].email  # type: ignore[index]
-			assert "Approved" in msg["Subject"]  # type: ignore[index]
-			assert "Budget validé par la commission." in msg.get_content()  # type: ignore[attr-defined]
+			assert msg["To"] == role_users["employee_team"].email
+			assert "Approved" in msg["Subject"]
+			assert "Budget validé par la commission." in msg.get_content()
 	finally:
 		get_settings.cache_clear()

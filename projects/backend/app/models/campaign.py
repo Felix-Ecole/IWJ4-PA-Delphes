@@ -35,6 +35,8 @@ class CampaignPhase(Model):
 	start_date = fields.DateField(null=True)
 	end_date = fields.DateField(null=True)
 
+	campaign_id: int
+
 	class Meta:
 		table = "campaign_phases"
 		unique_together = (("campaign", "type"),)

@@ -24,5 +24,8 @@ class CommissionDecision(Model):
 	comment = fields.TextField(default="")
 	created_at = fields.DatetimeField(auto_now_add=True)
 
+	dossier_id: int
+	reviewer_id: int
+
 	class Meta:
 		table = "commission_decisions"

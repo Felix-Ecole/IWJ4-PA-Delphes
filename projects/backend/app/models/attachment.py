@@ -19,5 +19,7 @@ class Attachment(Model):
 	size_bytes = fields.IntField()
 	uploaded_at = fields.DatetimeField(auto_now_add=True)
 
+	dossier_id: int
+
 	class Meta:
 		table = "attachments"

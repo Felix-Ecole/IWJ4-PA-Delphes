@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -56,7 +56,7 @@ async def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
+def require_roles(*allowed_roles: UserRole) -> Callable[..., Awaitable[User]]:
 	"""Fabrique une dépendance FastAPI vérifiant le rôle RBAC de l'utilisateur."""
 
 	async def _role_guard(current_user: CurrentUser) -> User:

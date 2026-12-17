@@ -1,9 +1,15 @@
+from typing import TYPE_CHECKING
+
 from tortoise import fields
 from tortoise.models import Model
 
 from app.models.campaign import Campaign
 from app.models.enums import DossierStatus
 from app.models.user import User
+
+if TYPE_CHECKING:
+	from app.models.attachment import Attachment
+	from app.models.decision import CommissionDecision
 
 
 class Dossier(Model):
@@ -28,6 +34,11 @@ class Dossier(Model):
 	status = fields.CharEnumField(DossierStatus, default=DossierStatus.PENDING, max_length=16)
 	submitted_at = fields.DatetimeField(auto_now_add=True)
 	updated_at = fields.DatetimeField(auto_now=True)
+
+	campaign_id: int
+	author_id: int
+	attachments: fields.ReverseRelation["Attachment"]
+	decisions: fields.ReverseRelation["CommissionDecision"]
 
 	class Meta:
 		table = "dossiers"

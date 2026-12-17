@@ -161,6 +161,31 @@ def test_argon2id_pepper_and_aegis256_aad_integrity() -> None:
 		decode_access_token(token, key=b"\x88" * 32)
 
 
+def test_decode_access_token_rejects_unexpected_or_string_claim_keys() -> None:
+	from unittest.mock import patch
+
+	import cwt as cwt_lib
+
+	from app.core.token import _b64url_encode, _signing_key
+
+	now = int(time.time())
+	raw_extra_key = cwt_lib.encode(
+		{2: "42", 4: now + 600, 6: now, 9: "access", 99: "injected"},
+		_signing_key(),
+	)
+	with pytest.raises(ValueError, match="Unexpected CWT claim key"):
+		decode_access_token(_b64url_encode(raw_extra_key))
+
+	with (
+		patch(
+			"app.core.token.cwt.decode",
+			return_value={2: "42", 4: now + 600, 6: now, "scope": "access"},
+		),
+		pytest.raises(ValueError, match="Unexpected CWT claim key"),
+	):
+		decode_access_token("ZmFrZQ")
+
+
 def test_settings_loads_32_byte_docker_secrets_and_rejects_short_keys(tmp_path: Path) -> None:
 	db_secret = tmp_path / "db_password"
 	pepper_secret = tmp_path / "password_pepper_key"

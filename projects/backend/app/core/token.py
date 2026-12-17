@@ -2,6 +2,7 @@
 
 import base64
 import time
+from typing import Any
 
 import cwt
 from cwt import Claims, COSEKey
@@ -10,6 +11,8 @@ from cwt.cose_key_interface import COSEKeyInterface
 from app.core.config import get_settings
 
 _KEY_ID = "delphes-v1"
+# Clés numériques CWT autorisées (RFC 8392 / RFC 9200) : 2=sub, 4=exp, 5=nbf, 6=iat, 9=scope
+_ALLOWED_CLAIM_KEYS = frozenset({2, 4, 5, 6, 9})
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -60,12 +63,18 @@ def decode_access_token(token: str, key: bytes | None = None) -> dict[str, objec
 	if not isinstance(decoded, dict):
 		raise ValueError("Invalid CWT claims structure")
 
-	claims_obj = Claims.new(decoded)
+	int_claims: dict[int, Any] = {}
+	for claim_key, claim_val in decoded.items():
+		if not isinstance(claim_key, int) or claim_key not in _ALLOWED_CLAIM_KEYS:
+			raise ValueError("Unexpected CWT claim key")
+		int_claims[claim_key] = claim_val
+
+	claims_obj = Claims.new(int_claims)
 	exp = claims_obj.exp
 	if not isinstance(exp, int) or exp <= int(time.time()):
 		raise ValueError("Token expired")
 
-	scope_val = decoded.get(9) if 9 in decoded else decoded.get("scope")
+	scope_val = int_claims.get(9)
 	return {
 		"sub": claims_obj.sub,
 		"scope": scope_val,
