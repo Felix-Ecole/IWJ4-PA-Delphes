@@ -50,6 +50,7 @@ async def get_admin_stats(current_user: AdminUser) -> AdminStatsResponse:
 	pending = (
 		await Dossier.filter(status=DossierStatus.PENDING)
 		.select_related("author", "campaign")
+		.prefetch_related("campaign__phases")
 		.order_by("-submitted_at", "-id")
 	)
 
@@ -137,6 +138,12 @@ async def update_user(
 				status_code=status.HTTP_404_NOT_FOUND,
 				detail=f"Manager {payload.manager_id} not found",
 			)
+
+	if payload.is_active is False and user_id == current_user.id:
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="A Super Admin cannot deactivate their own account",
+		)
 
 	if payload.name is not None:
 		user.name = payload.name

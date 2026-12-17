@@ -55,6 +55,13 @@ async def test_users_crud_and_admin_stats_aggregates(
 	)
 	assert self_mgr.status_code == 400
 
+	# Auto-désactivation Super Admin -> 400
+	self_disable = await client.patch(
+		f"/api/users/{role_users['admin'].id}",
+		json={"is_active": False},
+	)
+	assert self_disable.status_code == 400
+
 	# Seed idempotent + vérification des stats SQL réelles
 	await seed_database()
 	stats_res = await client.get("/api/admin/stats")

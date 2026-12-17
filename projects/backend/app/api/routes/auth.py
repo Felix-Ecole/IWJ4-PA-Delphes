@@ -22,6 +22,8 @@ from app.schemas.auth import (
 	LogoutResponse,
 	MessageResponse,
 	ResetPasswordRequest,
+	TotpDisableRequest,
+	TotpDisableResponse,
 	TotpEnableRequest,
 	TotpSetupResponse,
 	TotpVerifyRequest,
@@ -161,6 +163,24 @@ async def enable_totp(
 	return UserRead.model_validate(current_user)
 
 
+@router.post("/totp/disable", response_model=TotpDisableResponse)
+async def disable_totp(
+	payload: TotpDisableRequest,
+	current_user: CurrentUser,
+) -> TotpDisableResponse:
+	"""Désactive la 2FA TOTP après vérification du mot de passe courant."""
+	if not verify_password(payload.password, current_user.password_hash):
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="Invalid password",
+		)
+
+	current_user.totp_secret = None
+	current_user.totp_enabled = False
+	await current_user.save()
+	return TotpDisableResponse(totp_enabled=False)
+
+
 @router.get("/me", response_model=UserRead)
 async def read_current_user(current_user: CurrentUser) -> UserRead:
 	"""Retourne le profil de l'utilisateur authentifié."""
@@ -169,7 +189,7 @@ async def read_current_user(current_user: CurrentUser) -> UserRead:
 
 @router.post("/logout", response_model=LogoutResponse)
 async def logout() -> LogoutResponse:
-	"""Confirme la déconnexion côté client (JWT stateless)."""
+	"""Confirme la déconnexion côté client (CWT stateless)."""
 	return LogoutResponse(success=True)
 
 

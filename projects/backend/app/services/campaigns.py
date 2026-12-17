@@ -60,6 +60,19 @@ def sort_phases(phases: list[CampaignPhase]) -> list[CampaignPhase]:
 	return sorted(phases, key=lambda phase: PHASE_ORDER.get(phase.type, 99))
 
 
+def resolve_campaign_status_from_phases(
+	statuses: dict[PhaseType, PhaseStatus],
+) -> CampaignStatus | None:
+	"""Déduit le statut global de campagne cohérent avec la phase active."""
+	if statuses.get(PhaseType.OPENING) == PhaseStatus.ACTIVE:
+		return CampaignStatus.OPEN
+	if statuses.get(PhaseType.REVIEW) == PhaseStatus.ACTIVE:
+		return CampaignStatus.CLOSED
+	if statuses.get(PhaseType.CLOSURE) in (PhaseStatus.ACTIVE, PhaseStatus.COMPLETED):
+		return CampaignStatus.DONE
+	return None
+
+
 async def serialize_campaigns(campaigns: list[Campaign]) -> list[CampaignRead]:
 	"""Sérialise une liste de campagnes avec leurs phases et métriques budgétaires."""
 	if not campaigns:

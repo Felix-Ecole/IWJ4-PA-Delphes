@@ -40,6 +40,18 @@ class TotpEnableRequest(BaseModel):
 	code: str = Field(pattern=r"^\d{6}$")
 
 
+class TotpDisableRequest(BaseModel):
+	"""Confirmation par mot de passe courant pour désactiver la 2FA TOTP."""
+
+	password: str = Field(min_length=1)
+
+
+class TotpDisableResponse(BaseModel):
+	"""Confirmation de désactivation de la 2FA TOTP."""
+
+	totp_enabled: bool = False
+
+
 class LogoutResponse(BaseModel):
 	"""Confirmation de déconnexion."""
 

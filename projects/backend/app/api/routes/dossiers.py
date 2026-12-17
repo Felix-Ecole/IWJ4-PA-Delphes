@@ -57,7 +57,12 @@ async def list_dossiers(
 	mine: Annotated[bool, Query()] = False,
 ) -> list[DossierListItem]:
 	"""Liste les dossiers selon le périmètre RBAC (Employee, Manager, Commission, Admin)."""
-	query = Dossier.all().select_related("author", "campaign").order_by("-submitted_at", "-id")
+	query = (
+		Dossier.all()
+		.select_related("author", "campaign")
+		.prefetch_related("campaign__phases")
+		.order_by("-submitted_at", "-id")
+	)
 
 	if current_user.role == UserRole.EMPLOYEE or mine:
 		query = query.filter(author_id=current_user.id)

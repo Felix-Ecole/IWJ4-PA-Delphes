@@ -189,4 +189,89 @@ async def test_three_phase_lifecycle_and_negative_budget_closure_lock(
 	assert (
 		await client.post(f"/api/dossiers/{d1['id']}/comments", json={"comment": "Closed"})
 	).status_code == 400
-	assert (await client.get(f"/api/dossiers/{d1['id']}")).status_code == 200
+	detail_closure = await client.get(f"/api/dossiers/{d1['id']}")
+	assert detail_closure.status_code == 200
+	assert detail_closure.json()["campaign_status"] == "Done"
+	assert detail_closure.json()["campaign_active_phase"] == "closure"
+
+
+async def test_phases_update_syncs_campaign_status_and_dossier_fields(
+	client: AsyncClient,
+	as_user: Callable[[User | None], None],
+	role_users: dict[str, User],
+) -> None:
+	"""Vérifie la synchro campaign.status <-> phases et les champs dossier associés."""
+	as_user(role_users["admin"])
+	camp = (
+		await client.post(
+			"/api/campaigns",
+			json={"name": "Sync Phase Campaign", "closes_at": "2027-02-28", "total_budget": 120000},
+		)
+	).json()
+	campaign_id = camp["id"]
+	assert camp["status"] == "Open"
+
+	as_user(role_users["employee_team"])
+	dossier = (
+		await client.post(
+			"/api/dossiers",
+			json={
+				"campaign_id": campaign_id,
+				"title": "Sync Test Dossier",
+				"description": "Vérification synchro phase active.",
+				"budget": 20000,
+			},
+		)
+	).json()
+	assert dossier["campaign_status"] == "Open"
+	assert dossier["campaign_active_phase"] == "opening"
+
+	list_items = (await client.get("/api/dossiers")).json()
+	assert list_items[0]["campaign_status"] == "Open"
+	assert list_items[0]["campaign_active_phase"] == "opening"
+
+	# Passage en review -> campaign.status devient Closed
+	as_user(role_users["admin"])
+	review_res = await client.put(
+		f"/api/campaigns/{campaign_id}/phases",
+		json={
+			"phases": [
+				{"type": "opening", "status": "Completed"},
+				{"type": "review", "status": "Active"},
+				{"type": "closure", "status": "Upcoming"},
+			]
+		},
+	)
+	assert review_res.status_code == 200
+	assert (await client.get(f"/api/campaigns/{campaign_id}")).json()["status"] == "Closed"
+
+	detail_review = (await client.get(f"/api/dossiers/{dossier['id']}")).json()
+	assert detail_review["campaign_status"] == "Closed"
+	assert detail_review["campaign_active_phase"] == "review"
+
+	# Passage en closure -> campaign.status devient Done
+	closure_res = await client.put(
+		f"/api/campaigns/{campaign_id}/phases",
+		json={
+			"phases": [
+				{"type": "review", "status": "Completed"},
+				{"type": "closure", "status": "Active"},
+			]
+		},
+	)
+	assert closure_res.status_code == 200
+	assert (await client.get(f"/api/campaigns/{campaign_id}")).json()["status"] == "Done"
+
+	# Retour en opening -> campaign.status redevient Open
+	reopen_res = await client.put(
+		f"/api/campaigns/{campaign_id}/phases",
+		json={
+			"phases": [
+				{"type": "opening", "status": "Active"},
+				{"type": "review", "status": "Upcoming"},
+				{"type": "closure", "status": "Upcoming"},
+			]
+		},
+	)
+	assert reopen_res.status_code == 200
+	assert (await client.get(f"/api/campaigns/{campaign_id}")).json()["status"] == "Open"
