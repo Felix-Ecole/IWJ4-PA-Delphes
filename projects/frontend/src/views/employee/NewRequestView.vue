@@ -56,6 +56,9 @@
                       {{ campaign.name }}
                     </option>
                   </select>
+                  <p v-if="!openCampaigns.length" class="text-xs text-amber-700 mt-1">
+                    No campaign is currently in its Opening phase. Submissions are temporarily closed.
+                  </p>
                   <p v-if="errors.campaign_id" class="text-xs text-red-400 mt-1">
                     {{ errors.campaign_id }}
                   </p>
@@ -108,7 +111,7 @@
                   />
                   <AppInput
                     label="Timeline"
-                    placeholder="e.g. Q2 2025"
+                    placeholder="e.g. Q2 2027"
                     v-model="form.timeline"
                   />
                 </div>
@@ -200,7 +203,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
@@ -212,6 +215,7 @@ import { formatCurrency } from '../../utils/formatters'
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const ALLOWED_EXTS = ['.pdf', '.docx', '.xlsx']
 
+const route = useRoute()
 const router = useRouter()
 const { user, logout } = useAuth()
 const { get, post } = useApi()
@@ -249,7 +253,14 @@ const errors = reactive({
   submit: '',
 })
 
-const openCampaigns = computed(() => campaigns.value.filter((c) => c.status === 'Open'))
+// N'autorise le dépôt que sur les campagnes Open effectivement en phase opening
+const openCampaigns = computed(() =>
+  campaigns.value.filter((c) => {
+    if (c.status !== 'Open') return false
+    const activePhase = (c.phases || []).find((p) => p.status === 'Active')
+    return !activePhase || activePhase.type === 'opening'
+  }),
+)
 
 const selectedCampaignName = computed(() => {
   const found = campaigns.value.find((c) => c.id === Number(form.campaign_id))
@@ -270,6 +281,10 @@ const reviewData = computed(() => ({
 onMounted(async () => {
   try {
     campaigns.value = await get('/campaigns?status=Open')
+    const queryCampId = Number(route.query?.campaignId)
+    if (queryCampId && openCampaigns.value.some((c) => c.id === queryCampId)) {
+      form.campaign_id = queryCampId
+    }
   } catch (err) {
     errors.campaign_id = err?.message || 'Failed to load open campaigns'
   }

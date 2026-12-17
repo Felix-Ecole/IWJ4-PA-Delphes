@@ -84,4 +84,20 @@ describe('telemetry (GlitchTip + Umami)', () => {
     expect(initGlitchtip({}, {}, { VITE_GLITCHTIP_DSN: '' })).toBe(true)
     expect(initUmami({ VITE_UMAMI_SCRIPT_URL: '', VITE_UMAMI_WEBSITE_ID: '' }, document)).toBe(true)
   })
+
+  it('sets data-host-url for same-origin prefixed Umami script paths', () => {
+    expect(
+      initUmami(
+        {
+          VITE_UMAMI_SCRIPT_URL: '/_p/lib.js',
+          VITE_UMAMI_WEBSITE_ID: 'site-proxy-1',
+        },
+        document,
+      ),
+    ).toBe(true)
+
+    const script = document.head.querySelector('script[data-delphes-umami="true"]')
+    expect(script.getAttribute('src')).toBe('/_p/lib.js')
+    expect(script.getAttribute('data-host-url')).toBe(`${window.location.origin}/_p`)
+  })
 })

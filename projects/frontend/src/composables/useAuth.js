@@ -55,6 +55,7 @@ export function useAuth() {
     verifyTotp,
     setupTotp: authStore.setupTotp,
     enableTotp: authStore.enableTotp,
+    disableTotp: authStore.disableTotp,
     cancelTotpStep: authStore.cancelTotpStep,
     logout,
   }
