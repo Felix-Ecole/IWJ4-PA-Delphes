@@ -1,14 +1,14 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" :dark="true" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="Dashboard" :userName="activeUser.name" :dark="true" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <h1 class="text-2xl font-medium">Overview</h1>
         <p class="text-sm text-base-content/50 mt-1 mb-6">All campaigns</p>
         <p v-if="errorMessage" class="alert alert-error text-sm mb-6">{{ errorMessage }}</p>
 
-        <div class="grid grid-cols-4 gap-4 mb-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div
             v-for="stat in stats"
             :key="stat.label"
@@ -23,7 +23,8 @@
           <div class="p-5 border-b border-base-200">
             <p class="text-xs font-medium text-base-content/40">CAMPAIGN BREAKDOWN</p>
           </div>
-          <table class="w-full">
+          <div class="overflow-x-auto">
+          <table class="w-full min-w-[540px]">
             <thead>
               <tr class="text-xs text-base-content/40 border-b border-base-200">
                 <th class="text-left p-4 font-medium">CAMPAIGN</th>
@@ -47,6 +48,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <div class="bg-base-100 rounded-xl border border-base-200">

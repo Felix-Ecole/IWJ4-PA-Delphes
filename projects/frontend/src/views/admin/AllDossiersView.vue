@@ -1,9 +1,9 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" :dark="true" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="All Dossiers" :userName="activeUser.name" :dark="true" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <div class="flex justify-between items-center mb-6">
           <div>
             <h1 class="text-2xl font-medium">All Dossiers</h1>
@@ -21,7 +21,8 @@
               v-model="search"
             />
           </div>
-          <table class="w-full">
+          <div class="overflow-x-auto">
+          <table class="w-full min-w-[640px]">
             <thead>
               <tr class="text-xs text-base-content/40 border-b border-base-200">
                 <th class="text-left p-4 font-medium">AUTHOR</th>
@@ -65,6 +66,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </main>

@@ -1,9 +1,9 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" @logout="logout" />
-    <main class="flex-1 flex flex-col bg-base-100">
+    <main class="flex-1 min-w-0 flex flex-col bg-base-100">
       <AppTopbar title="Dashboard" :userName="activeUser.name" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <h1 class="text-2xl font-medium mb-1">Welcome back, {{ activeUser.name.split(' ')[0] }}</h1>
         <p class="text-sm text-base-content/50 mb-6">Here are the currently active campaigns.</p>
 

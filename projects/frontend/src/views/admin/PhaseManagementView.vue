@@ -1,9 +1,9 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" :dark="true" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="Phase Management" :userName="activeUser.name" :dark="true" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <h1 class="text-2xl font-medium">Phase Management</h1>
         <p class="text-sm text-base-content/50 mt-1 mb-8">
           Configure campaign phases and submission windows.
@@ -42,7 +42,7 @@
               </span>
             </div>
             <p class="text-sm text-base-content/50 mb-4">{{ phaseStyle(phase.type).description }}</p>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-base-content/50 mb-1 block">Start date</label>
                 <input

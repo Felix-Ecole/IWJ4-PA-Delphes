@@ -1,15 +1,15 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" :dark="isAdmin" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar :title="isAdmin ? 'Dossier Detail' : 'Review Queue'" :userName="activeUser.name" :dark="isAdmin" />
-      <div v-if="loading && !dossier" class="flex-1 p-8 text-sm text-base-content/50">
+      <div v-if="loading && !dossier" class="flex-1 p-4 sm:p-8 text-sm text-base-content/50">
         Loading dossier...
       </div>
-      <div v-else-if="!dossier" class="flex-1 p-8 text-sm text-base-content/50">
+      <div v-else-if="!dossier" class="flex-1 p-4 sm:p-8 text-sm text-base-content/50">
         {{ actionError || 'Dossier not found.' }}
       </div>
-      <div v-else class="flex-1 p-8 flex gap-6">
+      <div v-else class="flex-1 p-4 sm:p-8 flex flex-col lg:flex-row gap-6">
         <div class="flex-1 flex flex-col gap-4">
           <button
             class="text-sm text-base-content/50 flex items-center gap-2 hover:text-base-content w-fit"
@@ -115,7 +115,7 @@
           </div>
         </div>
 
-        <div class="w-72 flex flex-col gap-4">
+        <div class="w-full lg:w-72 shrink-0 flex flex-col gap-4">
           <div class="bg-base-100 rounded-xl p-6 border border-base-200">
             <p class="text-xs text-base-content/40 font-medium mb-3">BUDGET SUMMARY</p>
             <div class="flex flex-col gap-2 text-sm mb-4">

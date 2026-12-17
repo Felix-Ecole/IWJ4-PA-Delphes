@@ -1,11 +1,11 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="New Request" :userName="activeUser.name" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <div class="max-w-2xl mx-auto">
-          <div class="flex items-center gap-2 mb-8">
+          <div class="flex flex-wrap items-center gap-2 mb-8">
             <template v-for="(step, i) in steps" :key="i">
               <div class="flex items-center gap-2">
                 <div
@@ -31,7 +31,7 @@
             </template>
           </div>
 
-          <div class="bg-base-100 rounded-xl p-8 border border-base-200">
+          <div class="bg-base-100 rounded-xl p-5 sm:p-8 border border-base-200">
             <div v-if="currentStep === 0">
               <h2 class="text-lg font-medium mb-1">Select campaign</h2>
               <p class="text-sm text-base-content/50 mb-6">
@@ -97,7 +97,7 @@
                 Specify the budget and upload supporting documents.
               </p>
               <div class="flex flex-col gap-4">
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <AppInput
                     label="Estimated budget (€)"
                     placeholder="0"

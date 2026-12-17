@@ -1,10 +1,10 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="My Requests" :userName="activeUser.name" />
-      <div class="flex-1 p-8">
-        <div class="flex justify-between items-start mb-6">
+      <div class="flex-1 p-4 sm:p-8">
+        <div class="flex flex-wrap justify-between items-start gap-3 mb-6">
           <div>
             <h1 class="text-2xl font-medium">
               {{ isManager ? 'My & Team Requests' : 'My Requests' }}
