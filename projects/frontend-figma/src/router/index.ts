@@ -79,7 +79,7 @@ const routes: RouteRecordRaw[] = [
 		path: '/design-system',
 		name: 'DesignSystem',
 		component: () => import('@/views/system/DesignSystemView.vue'),
-		meta: { title: 'Design System — Delphes' }
+		meta: { requiresAuth: true, title: 'Design System — Delphes' }
 	},
 	{
 		path: '/:pathMatch(.*)*',

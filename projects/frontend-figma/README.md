@@ -18,7 +18,7 @@ npm run build     # Contrôle vue-tsc --noEmit + bundle Vite dans dist/
 
 ## Architecture applicative
 
-- `src/composables/useApi.ts` : client `fetch` centralisé (Bearer JWT, `FormData` multipart, téléchargement binaire `blob`).
+- `src/composables/useApi.ts` : client `fetch` centralisé (Bearer CWT, `FormData` multipart, téléchargement binaire `blob`).
 - `src/api/mappers.ts` : traduction stricte entre les contrats JSON du backend et les modèles d'interface.
 - `src/stores/` : stores Pinia (`auth`, `campaigns`, `dossiers`, `notifications`) connectés à `/api/*`.
 - `src/components/auth/TotpEnrollModal.vue` : enrôlement 2FA par QR code généré localement depuis `otpauth_uri`.
