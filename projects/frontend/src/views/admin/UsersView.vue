@@ -94,6 +94,8 @@
                     <button
                       type="button"
                       class="btn btn-outline btn-xs"
+                      :disabled="isCurrentUser(item)"
+                      :title="isCurrentUser(item) ? 'You cannot deactivate your own account' : ''"
                       @click="toggleActive(item)"
                     >
                       {{ item.is_active ? 'Deactivate' : 'Activate' }}
@@ -368,7 +370,13 @@ const submitUser = async () => {
   }
 }
 
+const isCurrentUser = (item) => Boolean(activeUser.value?.id && item.id === activeUser.value.id)
+
 const toggleActive = async (item) => {
+  if (isCurrentUser(item)) {
+    errorMessage.value = 'You cannot deactivate your own account.'
+    return
+  }
   errorMessage.value = ''
   successMessage.value = ''
   try {

@@ -81,7 +81,7 @@ describe('UsersView (/admin/users)', () => {
     setActivePinia(pinia)
     const authStore = useAuthStore()
     authStore.user = initialUsers[0]
-    authStore.accessToken = 'admin-jwt'
+    authStore.accessToken = 'admin-cwt'
 
     const router = createTestRouter()
     await router.push('/admin/users')
@@ -94,6 +94,13 @@ describe('UsersView (/admin/users)', () => {
 
     expect(wrapper.text()).toContain('Jean-François Morea')
     expect(wrapper.text()).toContain('Marc Lefèvre')
+
+    // Self-deactivation guard: Super Admin row must have Deactivate button disabled
+    const initialRows = wrapper.findAll('tbody tr')
+    const selfDeactivateBtn = initialRows[0]
+      .findAll('button')
+      .find((b) => b.text().includes('Deactivate'))
+    expect(selfDeactivateBtn.attributes('disabled')).toBeDefined()
 
     // Open create modal
     const newBtn = wrapper.findAll('button').find((b) => b.text().includes('+ New user'))
