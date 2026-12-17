@@ -58,9 +58,11 @@ describe('API mappers', () => {
 			description: 'Move workloads to cloud',
 			objectives: ['Save 30%'],
 			budget: 45000,
-			timeline: 'Q2 2025',
+			timeline: 'Q2 2027',
 			status: 'Pending',
-			submitted_at: '2025-01-15',
+			submitted_at: '2026-12-15',
+			campaign_status: 'Open',
+			campaign_active_phase: 'opening',
 			author: { id: 2, name: 'Sophie Martin', initials: 'SM', department: 'Technology' },
 			campaign: {
 				id: 10,

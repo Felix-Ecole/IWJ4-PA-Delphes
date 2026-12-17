@@ -27,12 +27,16 @@
 				<div v-else-if="!reviewFeedbackState && currentDossier" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 					<div class="lg:col-span-2 flex flex-col gap-6">
 						<div class="app-card p-6 bg-white shadow-md">
-							<div class="flex items-start justify-between gap-4 mb-2">
+							<div class="flex flex-wrap items-start justify-between gap-4 mb-2">
 								<div>
 									<h2 class="text-title-md font-semibold text-primary">{{ currentDossier.projectTitle }}</h2>
 									<p class="text-text-sm text-primary-lighter mt-1">{{ currentDossier.campaignTitle }}</p>
 								</div>
-								<AppBadge :variant="currentDossier.status" size="lg" />
+								<div class="flex flex-wrap items-center gap-2">
+									<AppBadge v-if="currentDossier.campaignStatus" :variant="currentDossier.campaignStatus" size="sm" />
+									<AppBadge v-if="activePhaseLabel" variant="info" :label="`Phase : ${activePhaseLabel}`" size="sm" />
+									<AppBadge :variant="currentDossier.status" size="lg" />
+								</div>
 							</div>
 
 							<div class="pt-4 border-t border-secondary-light/60 mt-4">
@@ -134,7 +138,7 @@
 								</div>
 
 								<div class="flex items-center justify-between">
-									<span class="text-primary-lighter">Budget restant (serveur)</span>
+									<span class="text-primary-lighter">Budget restant</span>
 									<span
 										:class="['text-text-md font-semibold', remainingBudget < 0 ? 'text-red' : 'text-green']"
 										v-currency="remainingBudget"
@@ -155,12 +159,22 @@
 						</div>
 
 						<div v-permission="'Commission Member'" class="app-card p-6 bg-white shadow-md flex flex-col gap-4">
+							<div
+								v-if="!canReview"
+								class="p-3 rounded-xl bg-yellow-lighter/70 border border-yellow/40 text-yellow-dark text-label-md leading-relaxed"
+								role="status"
+							>
+								<p class="font-semibold mb-1">Instruction indisponible</p>
+								<p>{{ phaseGuardMessage }}</p>
+							</div>
+
 							<div>
 								<h3 class="text-[11px] font-bold uppercase tracking-wider text-primary-lighter mb-2">Avis de la Commission</h3>
 								<AppTextarea
 									v-model="commissionComment"
 									placeholder="Ajoutez une motivation ou des observations sur votre décision..."
 									:rows="4"
+									:disabled="!canReview"
 								/>
 							</div>
 
@@ -172,6 +186,7 @@
 									variant="success"
 									label="Valider le dossier"
 									icon-left="check-circle"
+									:disabled="!canReview"
 									full-width
 									@click="openConfirmModal('Approved')"
 								/>
@@ -181,6 +196,7 @@
 									variant="danger"
 									label="Rejeter le dossier"
 									icon-left="x-circle"
+									:disabled="!canReview"
 									full-width
 									@click="openConfirmModal('Rejected')"
 								/>
@@ -189,6 +205,7 @@
 									variant="secondary"
 									label="Ajouter un commentaire"
 									icon-left="send"
+									:disabled="!canReview || !commissionComment.trim()"
 									full-width
 									@click="submitSimpleComment"
 								/>
@@ -235,6 +252,7 @@
 	import { computed, onMounted, ref } from 'vue';
 	import { useRoute } from 'vue-router';
 	import { useHead } from '@unhead/vue';
+	import { getPhaseLabel, translateApiError } from '@/api/mappers';
 	import { useApi } from '@/composables/useApi';
 	import { useDossiersStore } from '@/stores/dossiers';
 	import type { AttachmentFile } from '@/types';
@@ -268,6 +286,24 @@
 	const dossierId = computed(() => Number(route.params.id));
 	const currentDossier = computed(() => dossiersStore.currentDossier);
 
+	const activePhaseLabel = computed(() => getPhaseLabel(currentDossier.value?.campaignActivePhase));
+	const canReview = computed(
+		() =>
+			currentDossier.value?.campaignActivePhase === 'review' &&
+			currentDossier.value?.campaignStatus !== 'Done'
+	);
+
+	const phaseGuardMessage = computed(() => {
+		const phase = currentDossier.value?.campaignActivePhase;
+		if (currentDossier.value?.campaignStatus === 'Done' || phase === 'closure') {
+			return 'Cette campagne est en phase de clôture (archivée en lecture seule). Les décisions et commentaires sont fermés.';
+		}
+		if (phase === 'opening') {
+			return 'Cette campagne est actuellement en phase d’ouverture. Les décisions et commentaires seront activés lors de la phase d’instruction.';
+		}
+		return 'Les décisions et commentaires ne sont autorisés que pendant une phase d’instruction active.';
+	});
+
 	const campaignEnvelope = computed(() => currentDossier.value?.campaignTotalBudget || 0);
 	const remainingBudget = computed(() => currentDossier.value?.campaignRemainingBudget ?? 0);
 
@@ -285,31 +321,34 @@
 	});
 
 	const openConfirmModal = (decision: 'Approved' | 'Rejected') => {
+		if (!canReview.value) return;
 		modalDecision.value = decision;
 		actionError.value = '';
 		showModal.value = true;
 	};
 
 	const confirmDecision = async () => {
-		if (!currentDossier.value) return;
+		if (!currentDossier.value || !canReview.value) return;
 		try {
 			await dossiersStore.submitDecision(currentDossier.value.id, modalDecision.value, commissionComment.value);
 			showModal.value = false;
 			reviewFeedbackState.value = modalDecision.value;
 		} catch (err) {
 			showModal.value = false;
-			actionError.value = err instanceof Error ? err.message : 'Erreur lors de la décision';
+			actionError.value =
+				err instanceof Error ? translateApiError(err.message) : 'Erreur lors de la décision';
 		}
 	};
 
 	const submitSimpleComment = async () => {
-		if (!currentDossier.value || !commissionComment.value.trim()) return;
+		if (!canReview.value || !currentDossier.value || !commissionComment.value.trim()) return;
 		actionError.value = '';
 		try {
 			await dossiersStore.addComment(currentDossier.value.id, commissionComment.value.trim());
 			commissionComment.value = '';
 		} catch (err) {
-			actionError.value = err instanceof Error ? err.message : 'Erreur ajout commentaire';
+			actionError.value =
+				err instanceof Error ? translateApiError(err.message) : 'Erreur ajout commentaire';
 		}
 	};
 

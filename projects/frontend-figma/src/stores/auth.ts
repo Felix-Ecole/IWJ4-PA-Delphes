@@ -84,6 +84,15 @@ export const useAuthStore = defineStore('auth', () => {
 		return currentUser.value;
 	};
 
+	const disableTotp = async (password: string): Promise<{ totp_enabled: boolean }> => {
+		const api = useApi();
+		const res = await api.post<{ totp_enabled: boolean }>('/auth/totp/disable', { password });
+		if (currentUser.value) {
+			currentUser.value = { ...currentUser.value, totpEnabled: Boolean(res.totp_enabled) };
+		}
+		return res;
+	};
+
 	const cancel2FA = () => {
 		pending2FA.value = false;
 		challengeToken.value = null;
@@ -144,6 +153,7 @@ export const useAuthStore = defineStore('auth', () => {
 		fetchMe,
 		setupTotp,
 		enableTotp,
+		disableTotp,
 		cancel2FA,
 		requestPasswordReset,
 		confirmPasswordReset,

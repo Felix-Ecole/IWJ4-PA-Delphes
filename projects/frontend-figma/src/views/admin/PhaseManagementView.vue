@@ -75,6 +75,7 @@
 <script setup lang="ts">
 	import { computed, onMounted, ref, watch } from 'vue';
 	import { useHead } from '@unhead/vue';
+	import { translateApiError } from '@/api/mappers';
 	import { useCampaignsStore } from '@/stores/campaigns';
 	import type { PhaseStatus } from '@/types';
 	import AppHeader from '@/components/layout/AppHeader.vue';
@@ -185,9 +186,11 @@
 					end_date: closureEnd.value || null
 				}
 			]);
+			await campaignsStore.fetchCampaigns().catch(() => {});
 			savedSuccess.value = true;
 		} catch (err) {
-			saveError.value = err instanceof Error ? err.message : 'Erreur mise à jour des phases';
+			saveError.value =
+				err instanceof Error ? translateApiError(err.message) : 'Erreur mise à jour des phases';
 		} finally {
 			isSaving.value = false;
 		}
