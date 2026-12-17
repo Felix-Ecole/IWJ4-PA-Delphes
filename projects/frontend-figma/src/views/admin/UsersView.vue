@@ -10,7 +10,7 @@
 					<div>
 						<h2 class="text-title-lg font-semibold text-primary">Comptes utilisateurs</h2>
 						<p class="text-text-sm text-primary-lighter mt-1">
-							Administration des accès et rôles (Employee, Manager, Commission, Super Admin)
+							Administration des accès et rôles (Collaborateur, Manager, Commission, Super Administrateur)
 						</p>
 					</div>
 					<AppButton variant="primary" label="Créer un compte" icon-left="plus" @click="showModal = true" />
@@ -40,6 +40,8 @@
 								size="sm"
 								variant="secondary"
 								:label="item.isActive ? 'Désactiver' : 'Activer'"
+								:disabled="isCurrentUser(item)"
+								:title="isCurrentUser(item) ? 'Vous ne pouvez pas désactiver votre propre compte' : ''"
 								@click="toggleActive(item)"
 							/>
 						</template>
@@ -66,8 +68,9 @@
 <script setup lang="ts">
 	import { onMounted, reactive, ref } from 'vue';
 	import { useHead } from '@unhead/vue';
-	import { mapUser } from '@/api/mappers';
+	import { mapUser, translateApiError } from '@/api/mappers';
 	import { useApi } from '@/composables/useApi';
+	import { useAuthStore } from '@/stores/auth';
 	import type { ApiUser, User, UserRole } from '@/types';
 	import type { TableColumn } from '@/components/molecular/AppTable.vue';
 	import AppHeader from '@/components/layout/AppHeader.vue';
@@ -86,8 +89,11 @@
 	});
 
 	const api = useApi();
+	const authStore = useAuthStore();
 	const users = ref<User[]>([]);
 	const errorMsg = ref('');
+
+	const isCurrentUser = (user: User) => Boolean(authStore.currentUser?.id && user.id === authStore.currentUser.id);
 	const createError = ref('');
 	const showModal = ref(false);
 
@@ -141,6 +147,11 @@
 	};
 
 	const toggleActive = async (user: User) => {
+		if (isCurrentUser(user)) {
+			errorMsg.value = 'Vous ne pouvez pas désactiver votre propre compte administrateur.';
+			return;
+		}
+		errorMsg.value = '';
 		try {
 			const updated = await api.patch<ApiUser>(`/users/${user.id}`, {
 				is_active: !user.isActive
@@ -150,7 +161,8 @@
 				users.value[idx] = mapUser(updated);
 			}
 		} catch (err) {
-			errorMsg.value = err instanceof Error ? err.message : 'Erreur mise à jour compte';
+			errorMsg.value =
+				err instanceof Error ? translateApiError(err.message) : 'Erreur mise à jour compte';
 		}
 	};
 </script>

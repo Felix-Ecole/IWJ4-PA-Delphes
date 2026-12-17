@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 	import { computed, type Component } from 'vue';
-	import { Home, Folder, Bell, User, Users, Settings, Check, X, BarChart2, Upload, Search, LogOut, Plus, ChevronRight, ChevronLeft, Download, FileText, FileSpreadsheet, Clock, Calendar, Layers, DollarSign, ArrowRight, ArrowLeft, ArrowUpRight, CheckCircle2, XCircle, AlertTriangle, Info, Briefcase, TrendingUp, Inbox, Send, Eye, ShieldCheck, KeyRound } from 'lucide-vue-next';
+	import { Home, Folder, Bell, User, Users, Settings, Check, X, BarChart2, Upload, Search, LogOut, Plus, ChevronRight, ChevronLeft, Download, FileText, FileSpreadsheet, Clock, Calendar, Layers, DollarSign, Euro, ArrowRight, ArrowLeft, ArrowUpRight, CheckCircle2, XCircle, AlertTriangle, Info, Briefcase, TrendingUp, Inbox, Send, Eye, ShieldCheck, KeyRound } from 'lucide-vue-next';
 
 	interface Props {
 		name: string;
@@ -44,6 +44,7 @@
 		'calendar': Calendar,
 		'layers': Layers,
 		'dollar-sign': DollarSign,
+		'euro': Euro,
 		'arrow-right': ArrowRight,
 		'arrow-left': ArrowLeft,
 		'arrow-up-right': ArrowUpRight,

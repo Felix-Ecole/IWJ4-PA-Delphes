@@ -79,7 +79,7 @@
 								@click="$router.push(`/admin/dossiers/${item.id}`)"
 							>
 								<AppIcon name="eye" :size="16" />
-								<span>Instruire</span>
+								<span>{{ authStore.isAdmin ? 'Consulter' : 'Instruire' }}</span>
 							</button>
 						</template>
 					</AppTable>
@@ -95,6 +95,7 @@
 	import { computed, onMounted, ref, watch } from 'vue';
 	import { useRoute } from 'vue-router';
 	import { useHead } from '@unhead/vue';
+	import { useAuthStore } from '@/stores/auth';
 	import { useDossiersStore } from '@/stores/dossiers';
 	import { useCampaignsStore } from '@/stores/campaigns';
 	import type { TableColumn } from '@/components/molecular/AppTable.vue';
@@ -114,6 +115,7 @@
 	});
 
 	const route = useRoute();
+	const authStore = useAuthStore();
 	const dossiersStore = useDossiersStore();
 	const campaignsStore = useCampaignsStore();
 
