@@ -1,25 +1,33 @@
-# Guide de déploiement et d'exploitation (`projects/proxy`)
+# 🚀 Guide de déploiement et d'exploitation (`projects/proxy`)
 
-Ce guide décrit l'installation initiale, la synchronisation des secrets Docker Swarm, le déploiement CI/CD signé GPG (Flux B) et l'exploitation en production sur Docker Swarm.
+Ce guide décrit l'installation initiale, la synchronisation des secrets Docker Swarm, le déploiement CI/CD signé GPG (Flux B) et l'exploitation en production sur Docker Swarm (Alpine Linux / OpenRC).
+
+## 📑 Sommaire
+
+- [Prérequis CI/CD](#1-prérequis-cicd-environnement-github-production)
+- [Préparation initiale du serveur](#2-préparation-initiale-du-serveur-une-seule-fois)
+- [Déploiement et initialisation des données](#3-déploiement-flux-b-signé-gpg-et-initialisation-des-données)
+- [Accès aux services et identifiants par défaut](#4-accès-aux-services-et-identifiants-par-défaut)
+- [Exploitation, configs versionnées et rollback](#5-exploitation-configs-versionnées-et-rollback)
 
 ---
 
 ## 1. Prérequis CI/CD (Environnement GitHub `production`)
 
-Dans *Settings -> Environments -> production*, configurer les secrets suivants :
+Dans _Settings -> Environments -> production_, configurer les secrets suivants :
 
-| Secret | Obligatoire | Rôle |
-| --- | :---: | --- |
-| `SSH_HOST` | Oui | Nom de domaine ou adresse IPv4 du serveur Docker Swarm |
-| `SSH_PORT` | Oui | Port SSH du serveur |
-| `SSH_USER` | Oui | Utilisateur SSH autorisé à exécuter `docker stack deploy` (ex. `workflow`) |
-| `SSH_PRIVATE_KEY` | Oui | Clé privée SSH correspondante (jamais stockée dans le dépôt) |
-| `SWARM_DB_PASSWORD` | Optionnel* | Mot de passe PostgreSQL synchronisé en stdin vers `delphes_db_password_v1` |
-| `SWARM_PASSWORD_PEPPER_KEY` | Optionnel* | Clé 32 octets (64 hex) synchronisée vers `delphes_password_pepper_key_v1` |
-| `SWARM_TOTP_ENCRYPTION_KEY` | Optionnel* | Clé 32 octets (64 hex) synchronisée vers `delphes_totp_encryption_key_v1` |
-| `SWARM_CWT_SIGNING_KEY` | Optionnel* | Clé 32 octets (64 hex) synchronisée vers `delphes_cwt_signing_key_v1` |
+| Secret                      | Obligatoire | Rôle                                                                       |
+| :-------------------------- | :---------: | :------------------------------------------------------------------------- |
+| `SSH_HOST`                  |     Oui     | Nom de domaine ou adresse IPv4 du serveur Docker Swarm                     |
+| `SSH_PORT`                  |     Oui     | Port SSH du serveur                                                        |
+| `SSH_USER`                  |     Oui     | Utilisateur SSH autorisé à exécuter `docker stack deploy` (ex. `workflow`) |
+| `SSH_PRIVATE_KEY`           |     Oui     | Clé privée SSH correspondante (jamais stockée dans le dépôt)               |
+| `SWARM_DB_PASSWORD`         | Optionnel\* | Mot de passe PostgreSQL synchronisé en stdin vers `delphes_db_password_v1` |
+| `SWARM_PASSWORD_PEPPER_KEY` | Optionnel\* | Clé 32 octets (64 hex) synchronisée vers `delphes_password_pepper_key_v1`  |
+| `SWARM_TOTP_ENCRYPTION_KEY` | Optionnel\* | Clé 32 octets (64 hex) synchronisée vers `delphes_totp_encryption_key_v1`  |
+| `SWARM_CWT_SIGNING_KEY`     | Optionnel\* | Clé 32 octets (64 hex) synchronisée vers `delphes_cwt_signing_key_v1`      |
 
-*\*Si un secret Swarm existe déjà sur le noeud manager, le workflow `release.yml` ne le recrée pas (synchronisation strictement idempotente via stdin SSH, jamais écrite sur disque).*
+_\*Si un secret Swarm existe déjà sur le noeud manager, le workflow `release.yml` ne le recrée pas (synchronisation strictement idempotente via stdin SSH, jamais écrite sur disque)._
 
 Les images publiées sur GHCR (`backend`, `frontend`, `frontend-figma`) étant publiques, aucun token de pull supplémentaire n'est nécessaire sur le serveur (`--with-registry-auth` est passé par défaut).
 
@@ -64,7 +72,7 @@ openssl rand -hex 32 | tr -d '\n' | docker secret create delphes_cwt_signing_key
 docker secret ls
 ```
 
-### 2.3 Préparer `~/delphes/.env` et les sondes same-origin
+### 2.3 Préparer `~/delphes/.env` et la télémétrie same-origin
 
 ```sh
 mkdir -p ~/delphes
@@ -72,12 +80,15 @@ mkdir -p ~/delphes
 
 Copier `projects/proxy/example.prod.env` vers `~/delphes/.env` et remplacer les valeurs `CHANGE_ME_*` (`GLITCHTIP_DB_PASSWORD`, `GLITCHTIP_SECRET_KEY`, `UMAMI_DB_PASSWORD`, `UMAMI_APP_SECRET`).
 
-- Conserver les guillemets simples autour de `CORS_ORIGINS='["https://delphes.home.svdv.fr","https://figma.home.svdv.fr"]'` (nécessaire pour le sourcing POSIX `sh`).
-- **Sondes same-origin anti-bloqueurs de publicité :** `Caddyfile` expose `/_p/*` (Umami) et `/_e/*` (GlitchTip avec `header_up Host {$GLITCHTIP_DOMAIN}`) sur les deux domaines frontends. Configurer dans `~/delphes/.env` :
-  - `VITE_UMAMI_SCRIPT_URL=/_p/lib.js`
-  - `VITE_GLITCHTIP_DSN=https://<cle>@delphes.home.svdv.fr/_e/2`
-  - `VITE_FIGMA_GLITCHTIP_DSN=https://<cle>@figma.home.svdv.fr/_e/3`
-  - `GLITCHTIP_DSN=https://<cle>@glitchtip.home.svdv.fr/1` (flux serveur interne/externe backend)
+- Conserver les guillemets simples autour de `CORS_ORIGINS='["https://delphes.home.svdv.fr","https://figma.home.svdv.fr"]'` (nécessaire pour le sourcing POSIX `sh` et utilisé par la liste blanche anti-SSRF du tunnel `/api/r`).
+- **Télémétrie same-origin anti-bloqueurs :**
+		- **Umami :** `Caddyfile` expose `/_p/*` vers `umami:3000`. Configurer `VITE_UMAMI_SCRIPT_URL=/_p/lib.js`.
+		- **GlitchTip :** pour éviter le blocage par Ghostery / Brave Shields sur `/envelope/?sentry_key=`, les frontends routent leurs enveloppes vers le tunnel FastAPI `POST /api/r`, qui relaie en interne vers `GLITCHTIP_INTERNAL_URL=http://glitchtip:8000`.
+		- Configurer dans `~/delphes/.env` :
+				- `VITE_GLITCHTIP_DSN=https://<cle>@delphes.home.svdv.fr/_e/2`
+				- `VITE_FIGMA_GLITCHTIP_DSN=https://<cle>@figma.home.svdv.fr/_e/3`
+				- `GLITCHTIP_DSN=https://<cle>@glitchtip.home.svdv.fr/1`
+				- `GLITCHTIP_INTERNAL_URL=http://glitchtip:8000`
 - Laisser vides les DSN GlitchTip et IDs Umami lors d'un premier déploiement vierge : les sondes restent inactives tant que ces variables sont vides.
 - Le workflow `release.yml` ne modifie jamais `~/delphes/.env` : il le charge puis surcharge `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `FIGMA_IMAGE`, `CADDYFILE_VERSION` et `INIT_OBS_VERSION`.
 
@@ -87,16 +98,23 @@ Copier `projects/proxy/example.prod.env` vers `~/delphes/.env` et remplacer les 
 
 ### 3.1 Consolider `main` puis poser un tag signé GPG
 
+```mermaid
+flowchart LR
+		PR["1. Workflow Prepare Release\n(octopus merge -> main)"] --> TAG["2. Tag local signé GPG\ngit tag -s vX.Y.Z origin/main"]
+		TAG --> REL["3. Workflow release.yml\nBuild multi-arch + GHCR"]
+		REL --> SW["4. Deploy Swarm\n--prune + configs hashées"]
+```
+
 1. Déclencher le workflow manuel **`Prepare Release`** (`prepare-release.yml`, `workflow_dispatch`) sur GitHub Actions pour effectuer l'octopus merge des 4 branches (`backend`, `frontend`, `frontend-figma`, `proxy`) dans `main`.
 2. Poser localement le tag annoté signé GPG sur `origin/main` et le pousser (le workflow `release.yml` ne déplace ni n'écrase jamais le tag) :
 
 ```sh
 git fetch origin
-git tag -s v2.0.0 origin/main -m "Release v2.0.0"
-git push origin v2.0.0
+git tag -s vX.Y.Z origin/main -m "Release vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
-Le workflow `release.yml` construit les images multi-arch (`amd64` + `arm64`), publie les manifests GHCR `:<tag>` et `:latest`, crée la GitHub Release, synchronise les secrets Swarm manquants via stdin SSH, versionne automatiquement les configs Swarm (`CADDYFILE_VERSION`, `INIT_OBS_VERSION`) par empreinte SHA-256, puis déploie la stack Swarm.
+Le workflow `release.yml` construit les images multi-arch (`amd64` + `arm64`), publie les manifests GHCR `:<tag>` et `:latest`, crée la GitHub Release de manière idempotente, synchronise les secrets Swarm manquants via stdin SSH, versionne automatiquement les configs Swarm (`CADDYFILE_VERSION`, `INIT_OBS_VERSION`) par empreinte SHA-256, puis déploie la stack Swarm avec `--prune`.
 
 ### 3.2 Initialiser ou réinitialiser la base de données
 
@@ -114,30 +132,42 @@ docker exec $(docker ps -q -f name=delphes_backend | head -n1) python -m app.db.
 
 ## 4. Accès aux services et identifiants par défaut
 
-| Service | URL / Accès | Identifiants par défaut |
-| --- | --- | --- |
-| **Delphes (Officiel)** | `https://delphes.home.svdv.fr` | Voir tableau des comptes seedés ci-dessous |
-| **Delphes (Figma POC)** | `https://figma.home.svdv.fr` | Mêmes comptes (backend unique partagé) |
-| **Umami (Analytics)** | `https://umami.home.svdv.fr` | Utilisateur : `admin` / Mot de passe : `umami` *(à changer dès la 1re connexion)* |
-| **GlitchTip (Erreurs)** | `https://glitchtip.home.svdv.fr` | Créer le 1er compte administrateur via `/register` à la 1re ouverture *(ou `createsuperuser` dans `delphes_glitchtip`)* |
-| **Mailpit (SMTP)** | Tunnel SSH : `ssh -p <PORT> -L 8025:127.0.0.1:8025 <USER>@<HOST>` puis `http://localhost:8025` | Aucun (port `8025` bloqué depuis l'extérieur) |
+| Service                 | URL / Accès                                                                                    | Identifiants par défaut                                                                                                 |
+| :---------------------- | :--------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| **Delphes (Officiel)**  | `https://delphes.home.svdv.fr`                                                                 | Voir tableau des comptes seedés ci-dessous                                                                              |
+| **Delphes (Figma POC)** | `https://figma.home.svdv.fr`                                                                   | Mêmes comptes (backend unique partagé)                                                                                  |
+| **Umami (Analytics)**   | `https://umami.home.svdv.fr`                                                                   | Utilisateur : `admin` / Mot de passe : `umami` _(à changer dès la 1re connexion)_                                       |
+| **GlitchTip (Erreurs)** | `https://glitchtip.home.svdv.fr`                                                               | Créer le 1er compte administrateur via `/register` à la 1re ouverture _(ou `createsuperuser` dans `delphes_glitchtip`)_ |
+| **Mailpit (SMTP)**      | Tunnel SSH : `ssh -p <PORT> -L 8025:127.0.0.1:8025 <USER>@<HOST>` puis `http://localhost:8025` | Aucun (port `8025` bloqué depuis l'extérieur)                                                                           |
 
 ### Comptes Delphes seedés (`app/db/seed.py`)
 
 Mot de passe commun : `delphes-dev-password`
 
-| Rôle | Email | Périmètre |
-| --- | --- | --- |
-| `Super Admin` | `admin@delphes.fr` | Dashboard global, campagnes, phases, dossiers, CRUD `/admin/users` |
-| `Commission Member` | `commission@delphes.fr` | File d'instruction, commentaires et votes |
-| `Manager` | `manager@delphes.fr` | Ses dossiers personnels et ceux des membres de son équipe |
-| `Employee` | `sophie.martin@company.com` | Soumission de dossiers, pièces jointes et suivi personnel |
+| Rôle                | Email                       | Périmètre                                                          |
+| :------------------ | :-------------------------- | :----------------------------------------------------------------- |
+| `Super Admin`       | `admin@delphes.fr`          | Dashboard global, campagnes, phases, dossiers, CRUD `/admin/users` |
+| `Commission Member` | `commission@delphes.fr`     | File d'instruction, commentaires et votes                          |
+| `Manager`           | `manager@delphes.fr`        | Ses dossiers personnels et ceux des membres de son équipe          |
+| `Employee`          | `sophie.martin@company.com` | Soumission de dossiers, pièces jointes et suivi personnel          |
 
 ---
 
 ## 5. Exploitation, configs versionnées et rollback
 
-- **État des services :** `docker stack services delphes`
+- **Diagnostic rapide Swarm :**
+		```sh
+		docker stack services delphes
+		docker stack ps delphes --no-trunc | head -n 25
+		docker service logs --tail 50 delphes_backend
+		docker service logs --tail 50 delphes_proxy
+		```
+- **Contrôle post-reboot (Alpine Linux / OpenRC) :** les 9 services utilisent `restart_policy: condition: any` pour garantir le redémarrage automatique après un reboot de l'hôte (y compris Caddy et Nginx qui sortent avec le code `0` sur `SIGTERM`).
+		```sh
+		rc-update show default | grep docker # Si vide : rc-update add docker default
+		docker node ls
+		docker stack services delphes
+		```
 - **Configs Swarm versionnées :** `CADDYFILE_VERSION` et `INIT_OBS_VERSION` sont calculés automatiquement par SHA-256 dans `release.yml`, ce qui permet de modifier `Caddyfile` ou `init-observability-dbs.sh` sans erreur d'immutabilité Swarm.
 - **Redis (`delphes_redis`) & GlitchTip (`delphes_glitchtip`) :** Redis sert de broker/cache interne ; l'image officielle GlitchTip exécute désormais le serveur HTTP et le worker dans un seul conteneur.
 - **Rolling update & Rollback Swarm :** `backend`, `frontend` et `frontend-figma` tournent en 2 réplicas avec `healthcheck`, `update_config` (`parallelism: 1`, `delay: 5s`, `monitor: 20s`, `order: start-first`, `failure_action: rollback`) et `rollback_config` (`parallelism: 1`, `delay: 5s`, `monitor: 15s`, `order: start-first`, `failure_action: pause`). Un redéploiement sans rebuild est aussi disponible via `workflow_dispatch` de `release.yml`.
