@@ -27,6 +27,7 @@ export function initGlitchtip(app: App, router?: Router, env: TelemetryEnv = imp
 	const sentryOptions: Parameters<typeof Sentry.init>[0] & { sendDefaultPii: boolean } = {
 		app,
 		dsn,
+		tunnel: '/api/r',
 		environment: cfg.MODE || 'production',
 		integrations: router ? [Sentry.browserTracingIntegration({ router })] : [],
 		tracesSampleRate: Number.isFinite(tracesSampleRate) ? tracesSampleRate : 0,
