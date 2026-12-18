@@ -16,6 +16,7 @@ export function initGlitchtip(app, router, env = import.meta.env) {
 	Sentry.init({
 		app,
 		dsn,
+		tunnel: '/api/r',
 		environment: cfg?.MODE || 'production',
 		integrations: router ? [Sentry.browserTracingIntegration({ router })] : [],
 		tracesSampleRate: Number.isFinite(tracesSampleRate) ? tracesSampleRate : 0,

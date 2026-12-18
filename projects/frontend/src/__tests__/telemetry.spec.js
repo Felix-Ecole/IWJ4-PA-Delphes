@@ -34,6 +34,7 @@ describe('telemetry (GlitchTip + Umami)', () => {
       expect.objectContaining({
         app,
         dsn: 'https://key@glitchtip.example.com/1',
+        tunnel: '/api/r',
         environment: 'production',
         tracesSampleRate: 0.2,
         sendDefaultPii: false,
