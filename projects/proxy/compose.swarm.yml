@@ -46,12 +46,26 @@ services:
       VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-}
     networks:
       - delphes_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     deploy:
       replicas: 2
       update_config:
         parallelism: 1
+        delay: 5s
+        monitor: 20s
         order: start-first
         failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        monitor: 15s
+        order: start-first
+        failure_action: pause
       restart_policy:
         condition: on-failure
 
@@ -64,12 +78,26 @@ services:
       VITE_UMAMI_WEBSITE_ID: ${VITE_FIGMA_UMAMI_WEBSITE_ID:-}
     networks:
       - delphes_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     deploy:
       replicas: 2
       update_config:
         parallelism: 1
+        delay: 5s
+        monitor: 20s
         order: start-first
         failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        monitor: 15s
+        order: start-first
+        failure_action: pause
       restart_policy:
         condition: on-failure
 
@@ -81,6 +109,7 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:?Variable POSTGRES_DB manquante}
+      GENERATE_SCHEMAS: "false"
       DB_PASSWORD_FILE: /run/secrets/db_password
       PASSWORD_PEPPER_KEY_FILE: /run/secrets/password_pepper_key
       TOTP_ENCRYPTION_KEY_FILE: /run/secrets/totp_encryption_key
@@ -116,8 +145,16 @@ services:
       replicas: 2
       update_config:
         parallelism: 1
+        delay: 5s
+        monitor: 20s
         order: start-first
         failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        monitor: 15s
+        order: start-first
+        failure_action: pause
       restart_policy:
         condition: on-failure
 
@@ -231,8 +268,10 @@ volumes:
 
 configs:
   caddyfile:
+    name: delphes_caddyfile_${CADDYFILE_VERSION:-v1}
     file: ./Caddyfile
   init_obs_dbs:
+    name: delphes_init_obs_dbs_${INIT_OBS_VERSION:-v1}
     file: ./init-observability-dbs.sh
 
 secrets:

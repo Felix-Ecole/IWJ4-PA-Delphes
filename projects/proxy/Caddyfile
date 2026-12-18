@@ -5,6 +5,17 @@
 		reverse_proxy backend:8000
 	}
 
+	handle_path /_p/* {
+		rewrite /lib.js /script.js
+		reverse_proxy umami:3000
+	}
+
+	handle_path /_e/* {
+		reverse_proxy glitchtip:8000 {
+			header_up Host {$GLITCHTIP_DOMAIN}
+		}
+	}
+
 	handle {
 		reverse_proxy {
 			dynamic a {$FRONTEND_UPSTREAM} 80
@@ -18,6 +29,17 @@
 
 	handle /api/* {
 		reverse_proxy backend:8000
+	}
+
+	handle_path /_p/* {
+		rewrite /lib.js /script.js
+		reverse_proxy umami:3000
+	}
+
+	handle_path /_e/* {
+		reverse_proxy glitchtip:8000 {
+			header_up Host {$GLITCHTIP_DOMAIN}
+		}
 	}
 
 	handle {
