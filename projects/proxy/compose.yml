@@ -133,23 +133,6 @@ services:
     expose:
       - "8000"
 
-  glitchtip-worker:
-    image: glitchtip/glitchtip:latest
-    command: ./bin/run-worker.sh
-    profiles: ["glitchtip"]
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?Variable POSTGRES_USER manquante}:${POSTGRES_PASSWORD:?Variable POSTGRES_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
-      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
-      REDIS_URL: redis://redis:6379/0
-      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
-      DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
-
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
     profiles: ["umami"]

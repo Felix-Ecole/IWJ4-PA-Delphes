@@ -1,11 +1,11 @@
 # Proxy & Infrastructure (`projects/proxy`)
 
-Gestion du reverse-proxy frontal **Caddy**, des environnements **Dev** (`compose.yml`) et **Production Docker Swarm** (`compose.swarm.yml`), avec **PostgreSQL 18**, **2 services frontends indépendants** (`frontend` sur Nginx et `frontend-figma` sur Caddy), **Mailpit** SMTP et la pile d'observabilité (**GlitchTip**, **GlitchTip Worker**, **Redis** et **Umami**).
+Gestion du reverse-proxy frontal **Caddy**, des environnements **Dev** (`compose.yml`) et **Production Docker Swarm** (`compose.swarm.yml`), avec **PostgreSQL 18**, **2 services frontends indépendants** (`frontend` sur Nginx et `frontend-figma` sur Caddy), **Mailpit** SMTP et la pile d'observabilité (**GlitchTip**, **Redis** et **Umami**). GlitchTip exécute désormais le serveur HTTP et le worker dans un seul conteneur.
 
 ## Organisation
 
 - `Caddyfile` : routage des 4 sous-domaines (`{$APP_DOMAIN}`, `{$FIGMA_DOMAIN}`, `{$UMAMI_DOMAIN}`, `{$GLITCHTIP_DOMAIN}`) avec `:80 { abort }` sur tout hôte inconnu. Les 2 frontends utilisent `dynamic a` + `lb_policy cookie` (affinité de session pour les chunks Vite en rolling update), `/api/*` pointe sur le backend stateless `backend:8000` (VIP Swarm), et les routes same-origin `/_p/*` (Umami) et `/_e/*` (GlitchTip) contournent les bloqueurs de publicité.
-- `compose.yml` : stack de développement local (`db` `postgres:18-alpine` avec `init-observability-dbs.sh`, `backend`, `frontend`, `frontend-figma`, `proxy` `caddy:alpine`, `mailpit` limité à `127.0.0.1:8025`) et profils optionnels `glitchtip` (incluant `redis` et `glitchtip-worker`) et `umami`.
+- `compose.yml` : stack de développement local (`db` `postgres:18-alpine` avec `init-observability-dbs.sh`, `backend`, `frontend`, `frontend-figma`, `proxy` `caddy:alpine`, `mailpit` limité à `127.0.0.1:8025`) et profils optionnels `glitchtip` (incluant `redis`) et `umami`.
 - `compose.swarm.yml` : stack **Docker Swarm** (`replicas: 2`, `healthcheck`, `update_config` + `rollback_config` sur `backend`, `frontend` et `frontend-figma`, `GENERATE_SCHEMAS=false`, Docker Secrets `*_FILE`, configs Swarm versionnées `caddyfile` et `init_obs_dbs`, observabilité complète et Mailpit accessible par tunnel SSH).
 - `init-observability-dbs.sh` : initialise idempotemment les rôles et bases PostgreSQL `glitchtip` et `umami` sur un volume vierge (échappement SQL des mots de passe).
 - `example.dev.env` / `example.prod.env` : modèles d'environnement sans secret réel.
