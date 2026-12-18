@@ -1,0 +1,48 @@
+name: Prepare Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Consolidate scoped branches into main
+        id: merge
+        run: |
+          git config user.name "Felix-Ecole"
+          git config user.email "felix.ecole@laposte.net"
+          git fetch origin main backend frontend frontend-figma proxy
+          git checkout -B main origin/main
+          git merge --no-ff \
+            -m "chore(release): consolidate branches into main (run #${{ github.run_number }})" \
+            origin/backend origin/frontend origin/frontend-figma origin/proxy
+          git push origin main
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Write step summary
+        if: always()
+        run: |
+          {
+            echo "## Prepare Release (Flux B signe GPG)"
+            echo ""
+            echo "- Commit consolide sur \`main\` : \`${{ steps.merge.outputs.sha }}\`"
+            echo "- Statut : \`${{ job.status }}\`"
+            echo ""
+            echo "### Etape suivante : poser et pousser le tag signe GPG"
+            echo ""
+            echo "\`\`\`sh"
+            echo "git fetch origin"
+            echo "git tag -s vX.Y.Z origin/main -m \"Release vX.Y.Z\""
+            echo "git push origin vX.Y.Z"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
