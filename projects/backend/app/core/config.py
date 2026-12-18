@@ -71,6 +71,8 @@ class Settings(BaseSettings):
 	upload_dir: str = "/app/uploads"
 	max_upload_bytes: int = 10 * 1024 * 1024
 	glitchtip_dsn: str = ""
+	glitchtip_internal_url: str = "http://glitchtip:8000"
+	glitchtip_domain: str = ""
 	glitchtip_traces_sample_rate: float = 0.0
 	smtp_host: str = ""
 	smtp_port: int = 1025
