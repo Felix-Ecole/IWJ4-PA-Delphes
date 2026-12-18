@@ -214,22 +214,6 @@ services:
       restart_policy:
         condition: on-failure
 
-  glitchtip-worker:
-    image: glitchtip/glitchtip:latest
-    command: ./bin/run-worker.sh
-    environment:
-      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?Variable GLITCHTIP_DB_PASSWORD manquante}@db:5432/${GLITCHTIP_DB:?Variable GLITCHTIP_DB manquante}
-      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Variable GLITCHTIP_SECRET_KEY manquante}
-      REDIS_URL: redis://redis:6379/0
-      GLITCHTIP_DOMAIN: https://${GLITCHTIP_DOMAIN:?Variable GLITCHTIP_DOMAIN manquante}
-      DEFAULT_FROM_EMAIL: ${GLITCHTIP_ADMIN_EMAIL:?Variable GLITCHTIP_ADMIN_EMAIL manquante}
-    networks:
-      - delphes_net
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
-
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
     environment:

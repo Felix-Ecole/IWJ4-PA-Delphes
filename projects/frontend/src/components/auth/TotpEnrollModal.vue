@@ -1,5 +1,6 @@
 <template>
-	<div v-if="open" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+	<Teleport to="body">
+		<div v-if="open" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
 		<div class="bg-base-100 rounded-2xl border border-base-200 w-full max-w-md p-6 shadow-xl">
 			<div class="flex items-center justify-between mb-4">
 				<h2 class="text-lg font-medium">Two-Factor Authentication (2FA)</h2>
@@ -84,7 +85,8 @@
 				</div>
 			</div>
 		</div>
-	</div>
+		</div>
+	</Teleport>
 </template>
 
 <script setup>

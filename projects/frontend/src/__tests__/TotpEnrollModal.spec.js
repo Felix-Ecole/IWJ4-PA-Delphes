@@ -38,7 +38,10 @@ describe('TotpEnrollModal disable 2FA flow', () => {
 
 		const wrapper = mount(TotpEnrollModal, {
 			props: { open: false },
-			global: { plugins: [pinia, router] },
+			global: {
+				plugins: [pinia, router],
+				stubs: { Teleport: true },
+			},
 		})
 
 		await wrapper.setProps({ open: true })

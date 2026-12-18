@@ -139,5 +139,5 @@ Mot de passe commun : `delphes-dev-password`
 
 - **État des services :** `docker stack services delphes`
 - **Configs Swarm versionnées :** `CADDYFILE_VERSION` et `INIT_OBS_VERSION` sont calculés automatiquement par SHA-256 dans `release.yml`, ce qui permet de modifier `Caddyfile` ou `init-observability-dbs.sh` sans erreur d'immutabilité Swarm.
-- **Redis (`delphes_redis`) :** broker/cache interne dédié à GlitchTip et `delphes_glitchtip-worker` (`./bin/run-worker.sh`).
+- **Redis (`delphes_redis`) & GlitchTip (`delphes_glitchtip`) :** Redis sert de broker/cache interne ; l'image officielle GlitchTip exécute désormais le serveur HTTP et le worker dans un seul conteneur.
 - **Rolling update & Rollback Swarm :** `backend`, `frontend` et `frontend-figma` tournent en 2 réplicas avec `healthcheck`, `update_config` (`parallelism: 1`, `delay: 5s`, `monitor: 20s`, `order: start-first`, `failure_action: rollback`) et `rollback_config` (`parallelism: 1`, `delay: 5s`, `monitor: 15s`, `order: start-first`, `failure_action: pause`). Un redéploiement sans rebuild est aussi disponible via `workflow_dispatch` de `release.yml`.

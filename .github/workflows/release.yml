@@ -233,7 +233,7 @@ jobs:
             FIGMA_IMAGE='ghcr.io/${GHCR_OWNER}/iwj4-pa-delphes-frontend-figma:${RELEASE_TAG}' \
             CADDYFILE_VERSION='${CADDYFILE_VERSION}' \
             INIT_OBS_VERSION='${INIT_OBS_VERSION}' \
-            docker stack deploy --with-registry-auth --resolve-image always -c compose.swarm.yml delphes
+            docker stack deploy --prune --with-registry-auth --resolve-image always -c compose.swarm.yml delphes
             docker stack services delphes --format '{{.Name}} | {{.Replicas}} | {{.Image}}'
           ")
           printf '%s\n' "$SERVICES_OUT"
