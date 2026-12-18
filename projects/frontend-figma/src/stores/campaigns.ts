@@ -16,7 +16,13 @@ export const useCampaignsStore = defineStore('campaigns', () => {
 	const loading = ref(false);
 	const error = ref<string | null>(null);
 
-	const openCampaigns = computed(() => campaigns.value.filter((c) => c.status === 'Open'));
+	const openCampaigns = computed(() =>
+		campaigns.value.filter((c) => {
+			if (c.status !== 'Open') return false;
+			const active = c.phases.find((p) => p.status === 'Active');
+			return !active || active.type === 'opening';
+		})
+	);
 	const activeCampaign = computed(() => campaigns.value[0] || null);
 
 	const fetchCampaigns = async () => {

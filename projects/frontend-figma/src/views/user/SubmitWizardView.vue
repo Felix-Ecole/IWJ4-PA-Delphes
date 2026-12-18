@@ -30,6 +30,9 @@
 								:error="errors.campaignId"
 								required
 							/>
+							<p v-if="campaignOptions.length === 0" class="text-label-md text-yellow-dark bg-yellow-lighter/70 border border-yellow/40 p-3 rounded-xl">
+								Aucune campagne n’est actuellement en phase d’ouverture. Les dépôts sont temporairement fermés.
+							</p>
 
 							<AppInput
 								v-model="form.projectTitle"
@@ -118,7 +121,7 @@
 								<AppInput
 									v-model="form.timeline"
 									label="Échéancier prévisionnel"
-									placeholder="Ex. T2 2025"
+									placeholder="Ex. T2 2027"
 									:error="errors.timeline"
 									required
 								/>

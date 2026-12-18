@@ -48,7 +48,7 @@ class Migration(migrations.Migration):
                 ('role', fields.CharEnumField(default=UserRole.EMPLOYEE, description='EMPLOYEE: Employee\nMANAGER: Manager\nCOMMISSION_MEMBER: Commission Member\nSUPER_ADMIN: Super Admin', enum_type=UserRole, max_length=32)),
                 ('department', fields.CharField(default='General', max_length=120)),
                 ('manager', fields.ForeignKeyField('models.User', source_field='manager_id', null=True, db_constraint=True, to_field='id', related_name='subordinates', on_delete=OnDelete.SET_NULL)),
-                ('totp_secret', fields.CharField(null=True, max_length=64)),
+                ('totp_secret', fields.CharField(null=True, max_length=255)),
                 ('totp_enabled', fields.BooleanField(default=False)),
                 ('is_active', fields.BooleanField(default=True)),
                 ('created_at', fields.DatetimeField(auto_now=False, auto_now_add=True)),

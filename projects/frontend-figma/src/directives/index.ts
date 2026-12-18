@@ -59,6 +59,7 @@ function formatCurrency(el: HTMLElement, val: number | string) {
 
 interface ClickOutsideElement extends HTMLElement {
 	__clickOutsideHandler__?: (event: MouseEvent) => void;
+	__clickOutsideTimer__?: ReturnType<typeof setTimeout>;
 }
 
 export const clickOutsideDirective = {
@@ -68,9 +69,17 @@ export const clickOutsideDirective = {
 				binding.value(event);
 			}
 		};
-		document.addEventListener('click', el.__clickOutsideHandler__);
+		// Diffère l'attachement pour éviter que le clic d'ouverture ne referme immédiatement le menu
+		el.__clickOutsideTimer__ = setTimeout(() => {
+			if (el.__clickOutsideHandler__) {
+				document.addEventListener('click', el.__clickOutsideHandler__);
+			}
+		}, 0);
 	},
 	unmounted(el: ClickOutsideElement) {
+		if (el.__clickOutsideTimer__ !== undefined) {
+			clearTimeout(el.__clickOutsideTimer__);
+		}
 		if (el.__clickOutsideHandler__) {
 			document.removeEventListener('click', el.__clickOutsideHandler__);
 		}

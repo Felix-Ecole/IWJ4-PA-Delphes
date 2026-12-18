@@ -18,7 +18,7 @@ npm run build    # Bundle de production dans dist/
 
 ## Fonctionnalités couvertes (100 % API `/api/*`, zéro mock)
 
-- Authentification JWT + double authentification 2FA TOTP (enrôlement et vérification).
+- Authentification CWT + double authentification 2FA TOTP (enrôlement, vérification et désactivation).
 - Espace collaborateur & manager : tableau de bord campagnes, soumission de dossier avec pièces jointes, suivi de ses demandes (et de l'équipe pour les managers).
 - Espace commission : file de revue, liste complète, détail dossier, ajout et historique de commentaires (`/api/dossiers/{id}/comments`), validation et rejet.
 - Espace administration : statistiques globales (`/api/admin/stats`), gestion des phases (`/api/campaigns/{id}/phases`), gestion CRUD des comptes (`/admin/users` -> `/api/users`).

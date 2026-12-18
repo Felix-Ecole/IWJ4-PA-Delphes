@@ -1,11 +1,11 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="New Request" :userName="activeUser.name" />
-      <div class="flex-1 p-8">
+      <div class="flex-1 p-4 sm:p-8">
         <div class="max-w-2xl mx-auto">
-          <div class="flex items-center gap-2 mb-8">
+          <div class="flex flex-wrap items-center gap-2 mb-8">
             <template v-for="(step, i) in steps" :key="i">
               <div class="flex items-center gap-2">
                 <div
@@ -31,7 +31,7 @@
             </template>
           </div>
 
-          <div class="bg-base-100 rounded-xl p-8 border border-base-200">
+          <div class="bg-base-100 rounded-xl p-5 sm:p-8 border border-base-200">
             <div v-if="currentStep === 0">
               <h2 class="text-lg font-medium mb-1">Select campaign</h2>
               <p class="text-sm text-base-content/50 mb-6">
@@ -56,6 +56,9 @@
                       {{ campaign.name }}
                     </option>
                   </select>
+                  <p v-if="!openCampaigns.length" class="text-xs text-amber-700 mt-1">
+                    No campaign is currently in its Opening phase. Submissions are temporarily closed.
+                  </p>
                   <p v-if="errors.campaign_id" class="text-xs text-red-400 mt-1">
                     {{ errors.campaign_id }}
                   </p>
@@ -97,7 +100,7 @@
                 Specify the budget and upload supporting documents.
               </p>
               <div class="flex flex-col gap-4">
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <AppInput
                     label="Estimated budget (€)"
                     placeholder="0"
@@ -108,7 +111,7 @@
                   />
                   <AppInput
                     label="Timeline"
-                    placeholder="e.g. Q2 2025"
+                    placeholder="e.g. Q2 2027"
                     v-model="form.timeline"
                   />
                 </div>
@@ -200,7 +203,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppTopbar from '../../components/layout/AppTopbar.vue'
 import AppButton from '../../components/ui/AppButton.vue'
@@ -212,6 +215,7 @@ import { formatCurrency } from '../../utils/formatters'
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const ALLOWED_EXTS = ['.pdf', '.docx', '.xlsx']
 
+const route = useRoute()
 const router = useRouter()
 const { user, logout } = useAuth()
 const { get, post } = useApi()
@@ -249,7 +253,14 @@ const errors = reactive({
   submit: '',
 })
 
-const openCampaigns = computed(() => campaigns.value.filter((c) => c.status === 'Open'))
+// N'autorise le dépôt que sur les campagnes Open effectivement en phase opening
+const openCampaigns = computed(() =>
+  campaigns.value.filter((c) => {
+    if (c.status !== 'Open') return false
+    const activePhase = (c.phases || []).find((p) => p.status === 'Active')
+    return !activePhase || activePhase.type === 'opening'
+  }),
+)
 
 const selectedCampaignName = computed(() => {
   const found = campaigns.value.find((c) => c.id === Number(form.campaign_id))
@@ -270,6 +281,10 @@ const reviewData = computed(() => ({
 onMounted(async () => {
   try {
     campaigns.value = await get('/campaigns?status=Open')
+    const queryCampId = Number(route.query?.campaignId)
+    if (queryCampId && openCampaigns.value.some((c) => c.id === queryCampId)) {
+      form.campaign_id = queryCampId
+    }
   } catch (err) {
     errors.campaign_id = err?.message || 'Failed to load open campaigns'
   }

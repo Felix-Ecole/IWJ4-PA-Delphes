@@ -25,5 +25,7 @@ class User(Model):
 	is_active = fields.BooleanField(default=True)
 	created_at = fields.DatetimeField(auto_now_add=True)
 
+	manager_id: int | None
+
 	class Meta:
 		table = "users"

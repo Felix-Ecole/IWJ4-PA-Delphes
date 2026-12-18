@@ -73,6 +73,8 @@ export interface ApiDossierListItem {
 	submitted_at: string;
 	campaign_id: number;
 	campaign_name: string;
+	campaign_status?: CampaignStatus | null;
+	campaign_active_phase?: PhaseType | null;
 	author: ApiAuthorSummary;
 }
 
@@ -85,11 +87,15 @@ export interface ApiDossierDetail {
 	timeline: string | null;
 	status: DossierStatus;
 	submitted_at: string;
+	campaign_status?: CampaignStatus | null;
+	campaign_active_phase?: PhaseType | null;
 	campaign: {
 		id: number;
 		name: string;
 		total_budget: number;
 		remaining_budget: number;
+		status?: CampaignStatus | null;
+		active_phase?: PhaseType | null;
 	};
 	author: ApiAuthorSummary;
 	attachments: ApiAttachment[];
@@ -177,6 +183,8 @@ export interface Dossier {
 	id: number;
 	campaignId: number;
 	campaignTitle: string;
+	campaignStatus?: CampaignStatus | null;
+	campaignActivePhase?: PhaseType | null;
 	campaignTotalBudget?: number;
 	campaignRemainingBudget?: number;
 	projectTitle: string;

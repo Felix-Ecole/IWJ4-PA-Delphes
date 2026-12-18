@@ -31,7 +31,7 @@
 					<AppKpiCard label="Dossiers déposés" :value="totalSubmissions" icon="file-text" type="neutral" />
 					<AppKpiCard label="Dossiers validés" :value="approvedCount" icon="check-circle" type="success" />
 					<AppKpiCard label="Taux d’acceptation" :value="`${acceptanceRate}%`" icon="trending" type="warning" />
-					<AppKpiCard label="Budget total demandé" :value="totalBudget" icon="dollar-sign" type="primary" :is-currency="true" />
+					<AppKpiCard label="Budget total demandé" :value="totalBudget" icon="euro" type="primary" :is-currency="true" />
 				</div>
 
 				<section>
@@ -80,7 +80,7 @@
 			@confirm="handleCreateCampaign"
 		>
 			<div class="flex flex-col gap-4">
-				<AppInput v-model="newCamp.name" label="Nom de la campagne" placeholder="Ex. Innovation Q2 2026" required />
+				<AppInput v-model="newCamp.name" label="Nom de la campagne" placeholder="Ex. Innovation Q2 2027" required />
 				<AppInput v-model="newCamp.closes_at" label="Date de clôture" type="date" required />
 				<AppInput v-model.number="newCamp.total_budget" label="Enveloppe budgétaire (€)" type="number" required />
 				<p v-if="createError" class="text-label-md text-red">{{ createError }}</p>

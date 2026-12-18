@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 
 export type ValidationRule<T = any> = (val: T) => string | null;
 
@@ -8,6 +8,19 @@ export function useFormValidation<T extends Record<string, any>>(initialValues: 
 	const touched = reactive<Record<string, boolean>>({});
 
 	const rules: Record<string, ValidationRule[]> = {};
+
+	// Revalide automatiquement un champ déjà en erreur dès que l'utilisateur corrige sa saisie
+	watch(
+		() => ({ ...form }),
+		() => {
+			for (const field of Object.keys(errors)) {
+				if (errors[field] && rules[field]) {
+					validateField(field);
+				}
+			}
+		},
+		{ deep: true }
+	);
 
 	const setRules = (fieldRules: Record<string, ValidationRule[]>) => {
 		Object.assign(rules, fieldRules);

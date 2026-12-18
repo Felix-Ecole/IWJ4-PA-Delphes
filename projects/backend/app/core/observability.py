@@ -20,7 +20,6 @@ def init_glitchtip(settings: Settings) -> bool:
 			dsn=dsn,
 			environment=settings.app_env,
 			traces_sample_rate=settings.glitchtip_traces_sample_rate,
-			send_default_pii=False,
 		)
 	except Exception:
 		logger.warning(

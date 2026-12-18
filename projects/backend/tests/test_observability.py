@@ -1,5 +1,8 @@
 from unittest.mock import patch
 
+import sentry_sdk
+from sentry_sdk.consts import DEFAULT_OPTIONS
+
 from app.core.config import Settings
 from app.core.observability import init_glitchtip
 
@@ -29,5 +32,19 @@ def test_init_glitchtip_enabled_when_dsn_provided() -> None:
 			dsn=dsn,
 			environment="production",
 			traces_sample_rate=0.25,
-			send_default_pii=False,
 		)
+		called_kwargs = mock_init.call_args.kwargs
+		assert set(called_kwargs).issubset(DEFAULT_OPTIONS)
+
+
+def test_init_glitchtip_real_sentry_sdk_accepts_options() -> None:
+	"""Vérifie sans mock que sentry-sdk accepte réellement les options passées."""
+	settings = Settings(
+		app_env="test",
+		glitchtip_dsn="https://public@example.com/1",
+		glitchtip_traces_sample_rate=0.0,
+	)
+	try:
+		assert init_glitchtip(settings) is True
+	finally:
+		sentry_sdk.init(dsn=None)

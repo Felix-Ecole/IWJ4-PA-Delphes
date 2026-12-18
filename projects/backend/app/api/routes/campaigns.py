@@ -18,6 +18,7 @@ from app.services.campaigns import (
 	PHASE_TEMPLATES,
 	ensure_campaign_balance_for_closure,
 	get_campaign_or_404,
+	resolve_campaign_status_from_phases,
 	serialize_campaign,
 	serialize_campaigns,
 	sort_phases,
@@ -151,6 +152,8 @@ async def update_campaign_phases(
 	):
 		await ensure_campaign_balance_for_closure(campaign)
 
+	synced_status = resolve_campaign_status_from_phases(resulting_statuses)
+
 	async with in_transaction():
 		for item in payload.phases:
 			phase = by_type[item.type]
@@ -161,6 +164,10 @@ async def update_campaign_phases(
 			if item.status is not None:
 				phase.status = item.status
 			await phase.save()
+
+		if synced_status is not None and campaign.status != synced_status:
+			campaign.status = synced_status
+			await campaign.save()
 
 	ordered = sort_phases(list(by_type.values()))
 	return [CampaignPhaseRead.model_validate(phase) for phase in ordered]

@@ -37,7 +37,8 @@ describe('telemetry (frontend-figma)', () => {
 				app,
 				dsn: 'https://key@glitchtip.example.com/2',
 				environment: 'production',
-				tracesSampleRate: 0.1
+				tracesSampleRate: 0.1,
+				sendDefaultPii: false
 			})
 		);
 	});
@@ -80,5 +81,21 @@ describe('telemetry (frontend-figma)', () => {
 		};
 		expect(initGlitchtip({} as App, {} as Router, { VITE_GLITCHTIP_DSN: '' })).toBe(true);
 		expect(initUmami({ VITE_UMAMI_SCRIPT_URL: '', VITE_UMAMI_WEBSITE_ID: '' }, document)).toBe(true);
+	});
+
+	it('sets data-host-url when VITE_UMAMI_SCRIPT_URL uses a same-origin path prefix', () => {
+		expect(
+			initUmami(
+				{
+					VITE_UMAMI_SCRIPT_URL: '/_p/lib.js',
+					VITE_UMAMI_WEBSITE_ID: 'figma-proxy-site'
+				},
+				document
+			)
+		).toBe(true);
+
+		const script = document.head.querySelector('script[data-delphes-umami="true"]');
+		expect(script?.getAttribute('src')).toBe('/_p/lib.js');
+		expect(script?.getAttribute('data-host-url')).toBe(`${window.location.origin}/_p`);
 	});
 });

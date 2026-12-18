@@ -19,10 +19,10 @@ export const useDossiersStore = defineStore('dossiers', () => {
 		dossiers.value.reduce((sum, d) => sum + d.estimatedBudget, 0)
 	);
 
+	// Formule unifiée avec /api/admin/stats : approuvés / total déposés (arrondi 1 décimale)
 	const acceptanceRate = computed(() => {
-		const reviewed = approvedDossiers.value.length + rejectedDossiers.value.length;
-		if (reviewed === 0) return 0;
-		return Math.round((approvedDossiers.value.length / reviewed) * 100);
+		if (totalSubmissions.value === 0) return 0;
+		return Math.round((approvedDossiers.value.length / totalSubmissions.value) * 1000) / 10;
 	});
 
 	const fetchDossiers = async (params?: {
@@ -115,6 +115,34 @@ export const useDossiersStore = defineStore('dossiers', () => {
 		return await fetchDossierById(id);
 	};
 
+	const updateDossier = async (
+		id: number,
+		payload: {
+			title?: string;
+			description?: string;
+			objectives?: string[];
+			budget?: number;
+			timeline?: string;
+		}
+	): Promise<Dossier> => {
+		const api = useApi();
+		const updated = await api.patch<ApiDossierDetail>(`/dossiers/${id}`, payload);
+		const mapped = mapDossierDetail(updated);
+		currentDossier.value = mapped;
+		const idx = dossiers.value.findIndex((d) => d.id === id);
+		if (idx !== -1) dossiers.value[idx] = mapped;
+		return mapped;
+	};
+
+	const deleteDossier = async (id: number): Promise<void> => {
+		const api = useApi();
+		await api.del(`/dossiers/${id}`);
+		dossiers.value = dossiers.value.filter((d) => d.id !== id);
+		if (currentDossier.value?.id === id) {
+			currentDossier.value = null;
+		}
+	};
+
 	const getPendingCountByCampaign = (campaignId: number) =>
 		dossiers.value.filter((d) => d.campaignId === campaignId && d.status === 'Pending').length;
 
@@ -134,6 +162,8 @@ export const useDossiersStore = defineStore('dossiers', () => {
 		submitDossier,
 		submitDecision,
 		addComment,
+		updateDossier,
+		deleteDossier,
 		getPendingCountByCampaign
 	};
 });

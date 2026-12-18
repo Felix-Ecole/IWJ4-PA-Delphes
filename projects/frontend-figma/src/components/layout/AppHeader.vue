@@ -35,7 +35,7 @@
 					type="button"
 					class="p-2 rounded-lg text-primary-lighter hover:bg-secondary-lightest hover:text-primary transition-colors relative cursor-pointer"
 					title="Notifications"
-					@click="showNotifDropdown = !showNotifDropdown"
+					@click.stop="toggleNotifDropdown"
 				>
 					<AppIcon name="bell" :size="20" />
 					<span v-if="notifsStore.unreadCount > 0" class="absolute top-2 right-2 w-3 h-3 rounded-full bg-[#FF0052] ring-2 ring-white animate-pulse" />
@@ -86,7 +86,12 @@
 			</div>
 
 			<div class="relative">
-				<button type="button" class="flex items-center gap-2 focus:outline-none cursor-pointer" @click="showProfileDropdown = !showProfileDropdown">
+				<button
+					type="button"
+					class="flex items-center gap-2 focus:outline-none cursor-pointer"
+					aria-label="Menu profil"
+					@click.stop="toggleProfileDropdown"
+				>
 					<AppAvatar
 						:name="authStore.currentUser?.name || 'Utilisateur'"
 						:initials="authStore.currentUser?.initials || 'U'"
@@ -182,6 +187,16 @@
 	const showNotifDropdown = ref(false);
 	const showProfileDropdown = ref(false);
 	const showTotpModal = ref(false);
+
+	const toggleNotifDropdown = () => {
+		showProfileDropdown.value = false;
+		showNotifDropdown.value = !showNotifDropdown.value;
+	};
+
+	const toggleProfileDropdown = () => {
+		showNotifDropdown.value = false;
+		showProfileDropdown.value = !showProfileDropdown.value;
+	};
 
 	const openTotpModal = () => {
 		showProfileDropdown.value = false;

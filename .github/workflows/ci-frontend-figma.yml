@@ -1,59 +1,72 @@
 name: CI Frontend Figma
 
+permissions:
+    contents: read
+
 on:
-  push:
-    branches: [frontend-figma]
-    paths:
-      - 'projects/frontend-figma/**'
-      - '.github/workflows/ci-frontend-figma.yml'
+    push:
+        branches: [frontend-figma]
+        paths:
+            - 'projects/frontend-figma/**'
+            - '.github/workflows/ci-frontend-figma.yml'
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+    test:
+        runs-on: ubuntu-latest
 
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 2
 
-      - name: Check scope
-        run: |
-          OUTSIDE=$(git diff --name-only HEAD~1 HEAD | grep -v -E '^(projects/frontend-figma/|\.github/workflows/ci-frontend-figma\.yml)' || true)
-          if [ -n "$OUTSIDE" ]; then
-            echo "Files outside projects/frontend-figma:"
-            echo "$OUTSIDE"
-            exit 1
-          fi
+            - name: Check scope
+              run: |
+                  OUTSIDE=$(git diff --name-only HEAD~1 HEAD | grep -v -E '^(projects/frontend-figma/|\.github/workflows/ci-frontend-figma\.yml)' || true)
+                  if [ -n "$OUTSIDE" ]; then
+                      echo "Files outside projects/frontend-figma:"
+                      echo "$OUTSIDE"
+                      exit 1
+                  fi
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: projects/frontend-figma/package-lock.json
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '22'
+                  cache: npm
+                  cache-dependency-path: projects/frontend-figma/package-lock.json
 
-      - name: Install deps
-        working-directory: projects/frontend-figma
-        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+            - name: Install deps
+              working-directory: projects/frontend-figma
+              run: npm ci --no-audit --no-fund
 
-      - name: Unit tests
-        working-directory: projects/frontend-figma
-        run: npm test
+            - name: Unit tests
+              working-directory: projects/frontend-figma
+              run: npm test
 
-      - name: Lint
-        working-directory: projects/frontend-figma
-        run: npm run lint
+            - name: Lint
+              working-directory: projects/frontend-figma
+              run: npm run lint
 
-      - name: Typecheck and build bundle
-        working-directory: projects/frontend-figma
-        run: npm run build
+            - name: Typecheck and build bundle
+              working-directory: projects/frontend-figma
+              run: npm run build
 
-      - uses: docker/setup-buildx-action@v3
+            - uses: docker/setup-buildx-action@v4
 
-      - name: Build Caddy image
-        uses: docker/build-push-action@v6
-        with:
-          context: projects/frontend-figma
-          load: true
-          tags: delphes-frontend-figma:ci
-          cache-from: type=gha,scope=frontend-figma-amd64
-          cache-to: type=gha,mode=max,scope=frontend-figma-amd64
+            - name: Build Caddy image
+              uses: docker/build-push-action@v7
+              with:
+                  context: projects/frontend-figma
+                  load: true
+                  tags: delphes-frontend-figma:ci
+                  cache-from: type=gha,scope=frontend-figma-amd64
+                  cache-to: type=gha,mode=max,scope=frontend-figma-amd64
+
+            - name: Write job summary
+              if: always()
+              run: |
+                  {
+                      echo "### CI Frontend Figma Summary"
+                      echo "- Status: **${{ job.status }}**"
+                      echo "- Commit: \`${{ github.sha }}\`"
+                      echo "- Checks: \`npm ci\`, \`npm test\`, \`npm run lint\`, \`vue-tsc --noEmit && vite build\`, Docker Caddy image"
+                  } >> "$GITHUB_STEP_SUMMARY"

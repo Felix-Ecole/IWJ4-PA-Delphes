@@ -1,7 +1,8 @@
 from fastapi import HTTPException, status
+from tortoise.exceptions import NoValuesFetched
 
 from app.models.dossier import Dossier
-from app.models.enums import UserRole
+from app.models.enums import PhaseStatus, UserRole
 from app.models.user import User
 from app.schemas.campaign import CampaignSummary
 from app.schemas.dossier import AttachmentRead, DecisionRead, DossierDetail, DossierListItem
@@ -24,7 +25,7 @@ async def get_dossier_or_404(dossier_id: int) -> Dossier:
 	dossier = await (
 		Dossier.filter(id=dossier_id)
 		.select_related("author", "campaign")
-		.prefetch_related("attachments", "decisions__reviewer")
+		.prefetch_related("attachments", "decisions__reviewer", "campaign__phases")
 		.first()
 	)
 	if dossier is None:
@@ -33,6 +34,18 @@ async def get_dossier_or_404(dossier_id: int) -> Dossier:
 			detail=f"Dossier {dossier_id} not found",
 		)
 	return dossier
+
+
+def _resolve_active_phase(dossier: Dossier) -> str | None:
+	"""Retourne le type de phase active de la campagne si préchargée."""
+	try:
+		phases = list(dossier.campaign.phases)
+	except NoValuesFetched:
+		return None
+	for phase in phases:
+		if phase.status == PhaseStatus.ACTIVE:
+			return phase.type.value
+	return None
 
 
 def assert_dossier_read_access(dossier: Dossier, current_user: User) -> None:
@@ -60,6 +73,8 @@ def serialize_dossier_list_item(dossier: Dossier) -> DossierListItem:
 		submitted_at=dossier.submitted_at,
 		campaign_id=dossier.campaign_id,
 		campaign_name=dossier.campaign.name,
+		campaign_status=dossier.campaign.status.value,
+		campaign_active_phase=_resolve_active_phase(dossier),
 		author=AuthorSummary(
 			id=dossier.author.id,
 			name=dossier.author.name,
@@ -112,6 +127,8 @@ async def serialize_dossier_detail(dossier: Dossier) -> DossierDetail:
 			total_budget=dossier.campaign.total_budget,
 			remaining_budget=remaining_budget,
 		),
+		campaign_status=dossier.campaign.status.value,
+		campaign_active_phase=_resolve_active_phase(dossier),
 		author=AuthorSummary(
 			id=dossier.author.id,
 			name=dossier.author.name,

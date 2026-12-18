@@ -10,14 +10,14 @@ RUN uv python install ${PYTHON_VERSION}
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-dev --no-install-project --frozen || uv sync --no-dev --no-install-project
+COPY pyproject.toml uv.lock ./
+RUN uv sync --no-dev --no-install-project --frozen
 
 COPY app ./app
-RUN uv sync --no-dev --frozen || uv sync --no-dev
+RUN uv sync --no-dev --frozen
 
 
-FROM alpine:latest AS runtime
+FROM alpine:3.21 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
 	PYTHONUNBUFFERED=1 \
@@ -25,7 +25,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN addgroup -S appuser && adduser -S -G appuser appuser \
+RUN addgroup -S -g 10001 appuser && adduser -S -u 10001 -G appuser appuser \
 	&& mkdir -p /app/uploads && chown -R appuser:appuser /app
 
 COPY --from=builder /opt/python /opt/python

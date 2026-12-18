@@ -103,6 +103,8 @@ class DossierListItem(BaseModel):
 	submitted_at: datetime
 	campaign_id: int
 	campaign_name: str
+	campaign_status: str | None = None
+	campaign_active_phase: str | None = None
 	author: AuthorSummary
 
 
@@ -120,6 +122,8 @@ class DossierDetail(BaseModel):
 	status: DossierStatus
 	submitted_at: datetime
 	campaign: CampaignSummary
+	campaign_status: str | None = None
+	campaign_active_phase: str | None = None
 	author: AuthorSummary
 	attachments: list[AttachmentRead] = Field(default_factory=list)
 	decisions: list[DecisionRead] = Field(default_factory=list)

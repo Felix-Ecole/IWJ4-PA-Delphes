@@ -47,7 +47,7 @@
 							<tr class="hover:bg-secondary-lightest/30">
 								<td class="px-5 py-4 font-mono text-label-md text-primary-lighter">H2</td>
 								<td class="px-5 py-4 text-text-sm text-primary-lighter">18px / 500</td>
-								<td class="px-5 py-4 text-[18px] font-medium text-primary">Transformation Numérique 2025</td>
+								<td class="px-5 py-4 text-[18px] font-medium text-primary">Transformation Numérique 2027</td>
 							</tr>
 							<tr class="hover:bg-secondary-lightest/30">
 								<td class="px-5 py-4 font-mono text-label-md text-primary-lighter">H3</td>
@@ -68,7 +68,7 @@
 							<tr class="hover:bg-secondary-lightest/30">
 								<td class="px-5 py-4 font-mono text-label-md text-primary-lighter">Small</td>
 								<td class="px-5 py-4 text-text-sm text-primary-lighter">12px / 400</td>
-								<td class="px-5 py-4 text-[12px] font-normal text-primary-lighter">Date de dépôt · 08 janv. 2025 · 3 pièces jointes</td>
+								<td class="px-5 py-4 text-[12px] font-normal text-primary-lighter">Date de dépôt · 18 déc. 2026 · 3 pièces jointes</td>
 							</tr>
 						</tbody>
 					</table>
@@ -155,10 +155,10 @@
 								<AppBadge variant="open" label="Ouvert" />
 							</div>
 
-							<h4 class="text-text-lg font-semibold text-primary">Transformation Numérique 2025</h4>
+							<h4 class="text-text-lg font-semibold text-primary">Transformation Numérique 2027</h4>
 							<p class="text-label-md text-primary-lighter mt-1">Innovation & Technologie · Enveloppe 500 000 €</p>
 
-							<p class="text-text-sm text-primary-light mt-3 leading-relaxed">Déposez votre demande de projet avant la clôture de la campagne le 31 mars 2025.</p>
+							<p class="text-text-sm text-primary-light mt-3 leading-relaxed">Déposez votre demande de projet avant la clôture de la campagne le 31 mars 2027.</p>
 
 							<div class="flex items-center justify-between pt-4 border-t border-secondary-light/60 mt-5">
 								<span class="text-label-md text-primary-lighter">24 candidatures</span>

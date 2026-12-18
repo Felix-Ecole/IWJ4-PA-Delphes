@@ -23,13 +23,16 @@ export function initGlitchtip(app: App, router?: Router, env: TelemetryEnv = imp
 	}
 
 	const tracesSampleRate = Number(cfg.VITE_GLITCHTIP_TRACES_SAMPLE_RATE || 0);
-	Sentry.init({
+	// sendDefaultPii est transmis explicitement à false pour garantir l'absence de PII
+	const sentryOptions: Parameters<typeof Sentry.init>[0] & { sendDefaultPii: boolean } = {
 		app,
 		dsn,
 		environment: cfg.MODE || 'production',
 		integrations: router ? [Sentry.browserTracingIntegration({ router })] : [],
-		tracesSampleRate: Number.isFinite(tracesSampleRate) ? tracesSampleRate : 0
-	});
+		tracesSampleRate: Number.isFinite(tracesSampleRate) ? tracesSampleRate : 0,
+		sendDefaultPii: false
+	};
+	Sentry.init(sentryOptions);
 	return true;
 }
 
@@ -50,6 +53,22 @@ export function initUmami(env: TelemetryEnv = import.meta.env, doc: Document = d
 	script.src = scriptUrl;
 	script.dataset.websiteId = websiteId;
 	script.dataset.delphesUmami = 'true';
+
+	// Compatibilité proxy same-origin : préfixe parent sur data-host-url (ex. /_p/lib.js -> origin/_p)
+	try {
+		const baseOrigin =
+			typeof window !== 'undefined' && window.location?.origin
+				? window.location.origin
+				: 'http://localhost';
+		const url = new URL(scriptUrl, baseOrigin);
+		const prefix = url.pathname.replace(/\/[^/]+$/, '');
+		if (prefix) {
+			script.setAttribute('data-host-url', `${url.origin}${prefix}`);
+		}
+	} catch {
+		// Ignore les URLs malformées sans bloquer l'injection du script
+	}
+
 	doc.head.appendChild(script);
 	return true;
 }

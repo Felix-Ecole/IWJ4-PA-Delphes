@@ -117,6 +117,36 @@ async def test_totp_enrollment_encrypted_at_rest_and_2fa_login_flow(
 	assert step2.json()["access_token"]
 	assert step2.json()["user"]["role"] == UserRole.MANAGER.value
 
+	# Désactivation 2FA : mot de passe invalide refusé, mot de passe valide réinitialise la 2FA
+	unauth_disable = await client.post("/api/auth/totp/disable", json={"password": "secret123"})
+	assert unauth_disable.status_code == 401
+
+	bad_disable = await client.post(
+		"/api/auth/totp/disable",
+		json={"password": "wrong-password"},
+		headers=headers,
+	)
+	assert bad_disable.status_code == 400
+
+	ok_disable = await client.post(
+		"/api/auth/totp/disable",
+		json={"password": "secret123"},
+		headers=headers,
+	)
+	assert ok_disable.status_code == 200
+	assert ok_disable.json() == {"totp_enabled": False}
+
+	after_disable = await User.get(email="manager@delphes.fr")
+	assert after_disable.totp_enabled is False
+	assert after_disable.totp_secret is None
+
+	login_after = await client.post(
+		"/api/auth/login",
+		json={"email": "manager@delphes.fr", "password": "secret123"},
+	)
+	assert login_after.status_code == 200
+	assert login_after.json()["requires_totp"] is False
+
 
 async def test_inactive_user_and_expired_cwt_rejected(
 	client: AsyncClient, role_users: dict[str, User]
@@ -159,6 +189,31 @@ def test_argon2id_pepper_and_aegis256_aad_integrity() -> None:
 	assert decoded["scope"] == "access"
 	with pytest.raises(ValueError):
 		decode_access_token(token, key=b"\x88" * 32)
+
+
+def test_decode_access_token_rejects_unexpected_or_string_claim_keys() -> None:
+	from unittest.mock import patch
+
+	import cwt as cwt_lib
+
+	from app.core.token import _b64url_encode, _signing_key
+
+	now = int(time.time())
+	raw_extra_key = cwt_lib.encode(
+		{2: "42", 4: now + 600, 6: now, 9: "access", 99: "injected"},
+		_signing_key(),
+	)
+	with pytest.raises(ValueError, match="Unexpected CWT claim key"):
+		decode_access_token(_b64url_encode(raw_extra_key))
+
+	with (
+		patch(
+			"app.core.token.cwt.decode",
+			return_value={2: "42", 4: now + 600, 6: now, "scope": "access"},
+		),
+		pytest.raises(ValueError, match="Unexpected CWT claim key"),
+	):
+		decode_access_token("ZmFrZQ")
 
 
 def test_settings_loads_32_byte_docker_secrets_and_rejects_short_keys(tmp_path: Path) -> None:

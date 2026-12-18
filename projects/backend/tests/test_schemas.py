@@ -12,7 +12,7 @@ def test_dossier_create_normalizes_objectives_and_uses_campaign_id() -> None:
 		campaign_id=1,
 		title="Cloud Migration",
 		description="Migrate core services",
-		objectives="Reduce cost by 20%\n\nImprove SLA",
+		objectives="Reduce cost by 20%\n\nImprove SLA",  # pyright: ignore[reportArgumentType]
 		budget=45000,
 		timeline="Q2 2025",
 	)

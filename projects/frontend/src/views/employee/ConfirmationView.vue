@@ -1,9 +1,9 @@
 <template>
   <div class="min-h-screen bg-base-200 flex">
     <AppSidebar :links="links" :user="activeUser" @logout="logout" />
-    <main class="flex-1 flex flex-col">
+    <main class="flex-1 min-w-0 flex flex-col">
       <AppTopbar title="New Request" :userName="activeUser.name" />
-      <div class="flex-1 flex items-center justify-center">
+      <div class="flex-1 flex items-center justify-center p-4">
         <div class="text-center">
           <div
             class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"

@@ -7,6 +7,9 @@ on:
       - 'projects/proxy/**'
       - '.github/workflows/**'
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -15,7 +18,7 @@ jobs:
         working-directory: projects/proxy
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
@@ -29,18 +32,30 @@ jobs:
             exit 1
           fi
 
-      - name: Validate compose.yml
-        run: docker compose --env-file example.dev.env -f compose.yml config -q
+      - name: Validate compose.yml (dev)
+        run: docker compose -f compose.yml config --no-interpolate -q
+
+      - name: Validate compose.swarm.yml (prod)
+        run: docker compose -f compose.swarm.yml config --no-interpolate -q
+
+      - name: Validate init-observability-dbs.sh
+        run: sh -n init-observability-dbs.sh
 
       - name: Validate Caddyfile
         run: |
           docker run --rm \
-            -e APP_DOMAIN=delphes.home.svdv.fr \
-            -e FIGMA_DOMAIN=figma.home.svdv.fr \
-            -e UMAMI_DOMAIN=umami.home.svdv.fr \
-            -e GLITCHTIP_DOMAIN=glitchtip.home.svdv.fr \
-            -e TLS_CONFIG="tls internal" \
-            -e FRONTEND_UPSTREAM=frontend \
-            -e FIGMA_UPSTREAM=frontend-figma \
+            --env-file example.dev.env \
             -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Write step summary
+        if: always()
+        run: |
+          {
+            echo "## CI Proxy"
+            echo ""
+            echo "| Controle | Statut |"
+            echo "| --- | --- |"
+            echo "| Branche / Commit | \`${GITHUB_REF_NAME}\` (\`${GITHUB_SHA::7}\`) |"
+            echo "| compose.yml + compose.swarm.yml + Caddyfile + init-obs | \`${{ job.status }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

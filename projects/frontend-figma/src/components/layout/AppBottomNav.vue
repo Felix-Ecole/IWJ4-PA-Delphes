@@ -57,6 +57,16 @@
 				<AppIcon name="layers" :size="20" />
 				<span class="text-[11px] mt-1">Phases</span>
 			</router-link>
+
+			<router-link
+				v-permission="'Super Admin'"
+				to="/admin/users"
+				class="flex flex-col items-center justify-center p-2 min-w-[64px] rounded-lg transition-colors cursor-pointer"
+				:class="$route.path === '/admin/users' ? 'text-blue font-bold' : 'text-primary-lighter hover:text-primary'"
+			>
+				<AppIcon name="users" :size="20" />
+				<span class="text-[11px] mt-1">Comptes</span>
+			</router-link>
 		</template>
 
 		<button

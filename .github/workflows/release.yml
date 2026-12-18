@@ -1,23 +1,22 @@
 name: Release
 
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('Manual Deployment ({0})', github.ref_name) || format('Release {0}', github.ref_name) }}"
+
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag existant à déployer sur Swarm (ex. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   build:
     if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         include:
@@ -30,7 +29,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -38,24 +37,29 @@ jobs:
         id: meta
         run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - name: Merge release staging locally
+      - name: Ensure consolidated umbrella tree
         run: |
-          git config user.name "Felix-Ecole"
-          git config user.email "felix.ecole@laposte.net"
-          git fetch origin main backend frontend frontend-figma proxy
-          git checkout -B release-staging origin/main
-          git merge --no-ff -m "release: ${{ github.ref_name }} (run #${{ github.run_number }})" origin/backend origin/frontend origin/frontend-figma origin/proxy
+          if [ -d projects/backend ] && [ -d projects/frontend ] && [ -d projects/frontend-figma ] && [ -d projects/proxy ]; then
+            echo "Consolidated umbrella tree detected on tagged commit."
+          else
+            echo "Tag was not created on consolidated main; merging scoped branches locally for build."
+            git config user.name "Felix-Ecole"
+            git config user.email "felix.ecole@laposte.net"
+            git fetch origin main backend frontend frontend-figma proxy
+            git checkout -B release-staging origin/main
+            git merge --no-ff -m "release-staging: ${{ github.ref_name }}" origin/backend origin/frontend origin/frontend-figma origin/proxy
+          fi
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push backend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: projects/backend
           platforms: ${{ matrix.platform }}
@@ -65,7 +69,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend-${{ matrix.arch }}
 
       - name: Push frontend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: projects/frontend
           platforms: ${{ matrix.platform }}
@@ -75,7 +79,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=frontend-${{ matrix.arch }}
 
       - name: Push frontend-figma
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: projects/frontend-figma
           platforms: ${{ matrix.platform }}
@@ -87,14 +91,17 @@ jobs:
   publish:
     if: github.event_name == 'push'
     needs: build
+    permissions:
+      contents: write
+      packages: write
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -112,34 +119,75 @@ jobs:
               "${BASE}:${{ github.ref_name }}-arm64"
           done
 
-      - name: Merge main
+      - name: Create GitHub Release (preserving GPG tag signature)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          git config user.name "Felix-Ecole"
-          git config user.email "felix.ecole@laposte.net"
-          git fetch origin main backend frontend frontend-figma proxy
-          git checkout -B main origin/main
-          git merge --no-ff -m "release: ${{ github.ref_name }} (run #${{ github.run_number }})" origin/backend origin/frontend origin/frontend-figma origin/proxy
-          git push origin main
-#
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists."
+          else
+            gh release create "$TAG" --title "Delphes ${TAG}" --generate-notes
+          fi
+
   deploy:
     needs: publish
     if: always() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
+    permissions:
+      contents: read
+    environment:
+      name: production
+      url: https://delphes.home.svdv.fr
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
+          fetch-depth: 0
 
-      - name: Deploy Swarm stack
+      - name: Ensure proxy manifests available
+        run: |
+          if [ ! -f projects/proxy/compose.swarm.yml ]; then
+            echo "projects/proxy/compose.swarm.yml absent on checked-out ref; falling back to origin/main."
+            git fetch origin main
+            git checkout origin/main -- projects/proxy/compose.swarm.yml projects/proxy/Caddyfile projects/proxy/init-observability-dbs.sh
+          fi
+
+      - name: Resolve release tag and config versions
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "latest")
+          fi
+          CADDY_VER=$(sha256sum projects/proxy/Caddyfile | cut -c1-8)
+          INIT_OBS_VER=$(sha256sum projects/proxy/init-observability-dbs.sh | cut -c1-8)
+          echo "owner=${OWNER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "caddy_version=${CADDY_VER}" >> "$GITHUB_OUTPUT"
+          echo "init_obs_version=${INIT_OBS_VER}" >> "$GITHUB_OUTPUT"
+          echo "Deploying tag=${TAG} (caddy=${CADDY_VER}, init_obs=${INIT_OBS_VER})"
+
+      - name: Sync Swarm secrets idempotently and deploy stack
+        id: deploy_swarm
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          SWARM_DB_PASSWORD: ${{ secrets.SWARM_DB_PASSWORD }}
+          SWARM_PASSWORD_PEPPER_KEY: ${{ secrets.SWARM_PASSWORD_PEPPER_KEY }}
+          SWARM_TOTP_ENCRYPTION_KEY: ${{ secrets.SWARM_TOTP_ENCRYPTION_KEY }}
+          SWARM_CWT_SIGNING_KEY: ${{ secrets.SWARM_CWT_SIGNING_KEY }}
+          GHCR_OWNER: ${{ steps.meta.outputs.owner }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          CADDYFILE_VERSION: ${{ steps.meta.outputs.caddy_version }}
+          INIT_OBS_VERSION: ${{ steps.meta.outputs.init_obs_version }}
         run: |
-          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          set -eu
           PORT="${SSH_PORT:-22}"
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
@@ -148,16 +196,80 @@ jobs:
 
           SSH_OPTS="-4 -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new"
 
+          sync_secret() {
+            SECRET_NAME="$1"
+            SECRET_VAL="$2"
+            if [ -z "$SECRET_VAL" ]; then
+              echo ">> Skipping ${SECRET_NAME} (Environment Secret unset; assuming pre-provisioned on Swarm)"
+              return 0
+            fi
+            if ssh -p "$PORT" $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "docker secret inspect '${SECRET_NAME}' >/dev/null 2>&1"; then
+              echo ">> Swarm secret ${SECRET_NAME} already present (idempotent skip)"
+            else
+              printf '%s' "$SECRET_VAL" | ssh -p "$PORT" $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "docker secret create '${SECRET_NAME}' -"
+              echo ">> Created Swarm secret ${SECRET_NAME} via SSH stdin"
+            fi
+          }
+
+          sync_secret "delphes_db_password_v1" "${SWARM_DB_PASSWORD:-}"
+          sync_secret "delphes_password_pepper_key_v1" "${SWARM_PASSWORD_PEPPER_KEY:-}"
+          sync_secret "delphes_totp_encryption_key_v1" "${SWARM_TOTP_ENCRYPTION_KEY:-}"
+          sync_secret "delphes_cwt_signing_key_v1" "${SWARM_CWT_SIGNING_KEY:-}"
+
           echo ">> Copying compose.swarm.yml, Caddyfile and init-observability-dbs.sh to ~/delphes/"
-          scp -P "$PORT" $SSH_OPTS projects/proxy/compose.swarm.yml projects/proxy/Caddyfile projects/proxy/init-observability-dbs.sh "${SSH_USER}@${SSH_HOST}:~/delphes/"
+          scp -P "$PORT" $SSH_OPTS \
+            projects/proxy/compose.swarm.yml \
+            projects/proxy/Caddyfile \
+            projects/proxy/init-observability-dbs.sh \
+            "${SSH_USER}@${SSH_HOST}:~/delphes/"
 
           echo ">> Deploying Swarm stack delphes (${RELEASE_TAG})"
-          ssh -p "$PORT" $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "
+          SERVICES_OUT=$(ssh -p "$PORT" $SSH_OPTS "${SSH_USER}@${SSH_HOST}" "
             set -e
             cd ~/delphes
             set -a && . ./.env && set +a
-            BACKEND_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-backend:${RELEASE_TAG} \
-            FRONTEND_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-frontend:${RELEASE_TAG} \
-            FIGMA_IMAGE=ghcr.io/${OWNER}/iwj4-pa-delphes-frontend-figma:${RELEASE_TAG} \
-            docker stack deploy -c compose.swarm.yml delphes
-          "
+            BACKEND_IMAGE='ghcr.io/${GHCR_OWNER}/iwj4-pa-delphes-backend:${RELEASE_TAG}' \
+            FRONTEND_IMAGE='ghcr.io/${GHCR_OWNER}/iwj4-pa-delphes-frontend:${RELEASE_TAG}' \
+            FIGMA_IMAGE='ghcr.io/${GHCR_OWNER}/iwj4-pa-delphes-frontend-figma:${RELEASE_TAG}' \
+            CADDYFILE_VERSION='${CADDYFILE_VERSION}' \
+            INIT_OBS_VERSION='${INIT_OBS_VERSION}' \
+            docker stack deploy --with-registry-auth --resolve-image always -c compose.swarm.yml delphes
+            docker stack services delphes --format '{{.Name}} | {{.Replicas}} | {{.Image}}'
+          ")
+          printf '%s\n' "$SERVICES_OUT"
+          {
+            echo "services<<EOF"
+            printf '%s\n' "$SERVICES_OUT"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write deployment summary
+        if: always()
+        env:
+          SERVICES_OUT: ${{ steps.deploy_swarm.outputs.services }}
+        run: |
+          {
+            echo "## Deploiement Production Delphes"
+            echo ""
+            echo "| Element | Valeur |"
+            echo "| --- | --- |"
+            echo "| Tag deploye | \`${{ steps.meta.outputs.tag }}\` |"
+            echo "| Environnement | \`production\` |"
+            echo "| Config Caddyfile | \`delphes_caddyfile_${{ steps.meta.outputs.caddy_version }}\` |"
+            echo "| Config Init DBs | \`delphes_init_obs_dbs_${{ steps.meta.outputs.init_obs_version }}\` |"
+            echo "| Frontend officiel | https://delphes.home.svdv.fr |"
+            echo "| Frontend Figma | https://figma.home.svdv.fr |"
+            echo "| GlitchTip | https://glitchtip.home.svdv.fr |"
+            echo "| Umami | https://umami.home.svdv.fr |"
+            echo "| Statut job | \`${{ job.status }}\` |"
+            echo ""
+            echo "### Images GHCR"
+            echo "- \`ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-backend:${{ steps.meta.outputs.tag }}\`"
+            echo "- \`ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-frontend:${{ steps.meta.outputs.tag }}\`"
+            echo "- \`ghcr.io/${{ steps.meta.outputs.owner }}/iwj4-pa-delphes-frontend-figma:${{ steps.meta.outputs.tag }}\`"
+            echo ""
+            echo "### Etat des services Swarm"
+            echo "\`\`\`text"
+            printf '%s\n' "${SERVICES_OUT:-(indisponible)}"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"

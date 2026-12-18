@@ -5,6 +5,7 @@ import type {
 	ApiUser,
 	Campaign,
 	Dossier,
+	PhaseType,
 	User,
 	UserRole
 } from '@/types';
@@ -16,8 +17,47 @@ const ROLE_LABELS: Record<UserRole, string> = {
 	'Super Admin': 'Super Administrateur'
 };
 
+const PHASE_LABELS: Record<PhaseType, string> = {
+	opening: 'Ouverture',
+	review: 'Instruction',
+	closure: 'Clôture'
+};
+
 export function getRoleLabel(role: UserRole): string {
 	return ROLE_LABELS[role] || role;
+}
+
+export function getPhaseLabel(phase: PhaseType | null | undefined): string {
+	if (!phase) return '';
+	return PHASE_LABELS[phase] || phase;
+}
+
+/** Traduit les erreurs métier renvoyées en anglais par le backend en français clair. */
+export function translateApiError(rawMessage: string): string {
+	const msg = (rawMessage || '').trim();
+	const lower = msg.toLowerCase();
+	if (lower.includes('decisions and comments are only allowed during the review phase')) {
+		return 'Les décisions et commentaires ne sont autorisés que pendant la phase d’instruction.';
+	}
+	if (lower.includes('campaign is archived') || lower.includes('closure phase')) {
+		return 'Cette campagne est clôturée et archivée en lecture seule.';
+	}
+	if (lower.includes('only allowed during the opening phase') || lower.includes('not open for submissions')) {
+		return 'Les dépôts et modifications ne sont autorisés que pendant la phase d’ouverture.';
+	}
+	if (lower.includes('only one campaign phase can be active')) {
+		return 'Une seule phase de campagne peut être active à la fois.';
+	}
+	if (lower.includes('negative remaining budget')) {
+		return 'Impossible de clôturer la campagne avec un solde budgétaire négatif.';
+	}
+	if (lower.includes('dossier has already been decided')) {
+		return 'Une décision a déjà été enregistrée pour ce dossier.';
+	}
+	if (lower.includes('cannot deactivate your own') || lower.includes('own account')) {
+		return 'Vous ne pouvez pas désactiver votre propre compte administrateur.';
+	}
+	return msg || 'Une erreur est survenue.';
 }
 
 export function formatIsoDate(value: string | null | undefined): string {
@@ -73,6 +113,8 @@ export function mapDossierListItem(dto: ApiDossierListItem): Dossier {
 		id: dto.id,
 		campaignId: dto.campaign_id,
 		campaignTitle: dto.campaign_name,
+		campaignStatus: dto.campaign_status ?? null,
+		campaignActivePhase: dto.campaign_active_phase ?? null,
 		projectTitle: dto.title,
 		description: '',
 		strategicObjectives: [],
@@ -96,6 +138,8 @@ export function mapDossierDetail(dto: ApiDossierDetail): Dossier {
 		id: dto.id,
 		campaignId: dto.campaign.id,
 		campaignTitle: dto.campaign.name,
+		campaignStatus: dto.campaign_status ?? dto.campaign.status ?? null,
+		campaignActivePhase: dto.campaign_active_phase ?? dto.campaign.active_phase ?? null,
 		campaignTotalBudget: dto.campaign.total_budget,
 		campaignRemainingBudget: dto.campaign.remaining_budget,
 		projectTitle: dto.title,
