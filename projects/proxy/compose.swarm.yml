@@ -35,7 +35,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
   frontend:
     image: ${FRONTEND_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-frontend:latest}
@@ -67,7 +67,7 @@ services:
         order: start-first
         failure_action: pause
       restart_policy:
-        condition: on-failure
+        condition: any
 
   frontend-figma:
     image: ${FIGMA_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-frontend-figma:latest}
@@ -99,7 +99,7 @@ services:
         order: start-first
         failure_action: pause
       restart_policy:
-        condition: on-failure
+        condition: any
 
   backend:
     image: ${BACKEND_IMAGE:-ghcr.io/felix-ecole/iwj4-pa-delphes-backend:latest}
@@ -117,6 +117,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?Variable CORS_ORIGINS manquante}
       UPLOAD_DIR: /app/uploads
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      GLITCHTIP_INTERNAL_URL: http://glitchtip:8000
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:-}
       GLITCHTIP_TRACES_SAMPLE_RATE: ${GLITCHTIP_TRACES_SAMPLE_RATE:-0.0}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
@@ -156,7 +158,7 @@ services:
         order: start-first
         failure_action: pause
       restart_policy:
-        condition: on-failure
+        condition: any
 
   db:
     image: postgres:18-alpine
@@ -188,7 +190,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
   redis:
     image: redis:alpine
@@ -197,7 +199,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
   glitchtip:
     image: glitchtip/glitchtip:latest
@@ -212,7 +214,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
@@ -224,7 +226,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
   mailpit:
     image: axllent/mailpit:latest
@@ -238,7 +240,7 @@ services:
     deploy:
       replicas: 1
       restart_policy:
-        condition: on-failure
+        condition: any
 
 networks:
   delphes_net:
