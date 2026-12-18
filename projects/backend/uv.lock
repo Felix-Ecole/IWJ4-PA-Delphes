@@ -252,6 +252,7 @@ dependencies = [
     { name = "cwt" },
     { name = "email-validator" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "pycryptodome" },
     { name = "pydantic-settings" },
     { name = "python-multipart" },
@@ -266,7 +267,6 @@ dependencies = [
 dev = [
     { name = "aiosqlite" },
     { name = "basedpyright" },
-    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -280,6 +280,7 @@ requires-dist = [
     { name = "cwt", specifier = "==4.0.0" },
     { name = "email-validator", specifier = "==2.4.0" },
     { name = "fastapi", specifier = "==0.165.2" },
+    { name = "httpx", specifier = "==0.29.0" },
     { name = "pycryptodome", specifier = "==4.8.0" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "python-multipart", specifier = "==0.0.34" },
@@ -294,7 +295,6 @@ requires-dist = [
 dev = [
     { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "basedpyright", specifier = ">=1.40.2" },
-    { name = "httpx", specifier = "==0.29.0" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.5.0" },
     { name = "pytest-cov", specifier = "==7.0.0" },

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from tortoise.contrib.fastapi import RegisterTortoise
 
-from app.api.routes import admin, auth, campaigns, dossiers, health
+from app.api.routes import admin, auth, campaigns, dossiers, health, telemetry
 from app.core.config import get_settings
 from app.core.observability import init_glitchtip
 from app.db.database import get_tortoise_config
@@ -42,6 +42,7 @@ def create_app(database_url: str | None = None, generate_schemas: bool | None = 
 	application.include_router(campaigns.router, prefix="/api")
 	application.include_router(dossiers.router, prefix="/api")
 	application.include_router(admin.router, prefix="/api")
+	application.include_router(telemetry.router, prefix="/api")
 
 	return application
 

@@ -36,6 +36,7 @@ describe('telemetry (frontend-figma)', () => {
 			expect.objectContaining({
 				app,
 				dsn: 'https://key@glitchtip.example.com/2',
+				tunnel: '/api/r',
 				environment: 'production',
 				tracesSampleRate: 0.1,
 				sendDefaultPii: false
