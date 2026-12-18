@@ -1,6 +1,13 @@
 :80 {
 	root * /srv
 	encode zstd gzip
+
+	@no_cache {
+		path / /index.html /env-config.js
+		not file {path}
+	}
+	header @no_cache Cache-Control "no-cache"
+
 	try_files {path} /index.html
 	file_server
 }
