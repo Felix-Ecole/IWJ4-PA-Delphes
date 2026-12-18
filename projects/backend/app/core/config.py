@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Clés de 32 octets (64 chars hex) par défaut pour le développement et les tests locaux uniquement
@@ -49,7 +49,10 @@ class Settings(BaseSettings):
 
 	app_name: str = "Delphes API"
 	app_env: str = "development"
-	database_url: str = "postgres://delphes:delphes@localhost:5432/delphes"
+	database_url: str = Field(
+		default="postgres://delphes:delphes@localhost:5432/delphes",
+		repr=False,
+	)
 	database_url_file: str | None = None
 	db_password_file: str | None = None
 	db_user: str = "delphes"
@@ -59,18 +62,18 @@ class Settings(BaseSettings):
 	generate_schemas: bool = True
 
 	# 3 clés cryptographiques distinctes de 32 octets (env ou *_FILE Docker Secrets)
-	password_pepper_key: str = _DEV_PASSWORD_PEPPER_HEX
+	password_pepper_key: str = Field(default=_DEV_PASSWORD_PEPPER_HEX, repr=False)
 	password_pepper_key_file: str | None = None
-	totp_encryption_key: str = _DEV_TOTP_ENCRYPTION_HEX
+	totp_encryption_key: str = Field(default=_DEV_TOTP_ENCRYPTION_HEX, repr=False)
 	totp_encryption_key_file: str | None = None
-	cwt_signing_key: str = _DEV_CWT_SIGNING_HEX
+	cwt_signing_key: str = Field(default=_DEV_CWT_SIGNING_HEX, repr=False)
 	cwt_signing_key_file: str | None = None
 	token_expire_minutes: int = 60
 
 	cors_origins: list[str] = ["http://localhost:5173"]
 	upload_dir: str = "/app/uploads"
 	max_upload_bytes: int = 10 * 1024 * 1024
-	glitchtip_dsn: str = ""
+	glitchtip_dsn: str = Field(default="", repr=False)
 	glitchtip_internal_url: str = "http://glitchtip:8000"
 	glitchtip_domain: str = ""
 	glitchtip_traces_sample_rate: float = 0.0

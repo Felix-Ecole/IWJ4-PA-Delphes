@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from starlette.requests import ClientDisconnect
 
 from app.core.config import Settings, get_settings
 
@@ -100,7 +101,11 @@ async def relay_telemetry_envelope(
 				detail="Invalid Content-Length header",
 			) from exc
 
-	body = await request.body()
+	try:
+		body = await request.body()
+	except ClientDisconnect:
+		# Le client a fermé l'onglet ou annulé l'envoi : normal sur un tunnel de télémétrie
+		return Response(status_code=status.HTTP_204_NO_CONTENT)
 	if not body:
 		raise HTTPException(
 			status_code=status.HTTP_400_BAD_REQUEST,

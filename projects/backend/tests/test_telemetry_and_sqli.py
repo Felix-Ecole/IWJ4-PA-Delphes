@@ -191,3 +191,32 @@ async def test_sqli_non_regression_on_auth_and_dossier_filters(
 	# Vérifie que la table dossiers n'a pas été altérée
 	assert await Dossier.all().count() == 1
 	assert await User.all().count() >= 5
+
+
+async def test_telemetry_tunnel_handles_client_disconnect(client: AsyncClient) -> None:
+	"""Vérifie qu'une déconnexion client en plein envoi renvoie 204 sans erreur."""
+	from starlette.requests import ClientDisconnect
+
+	with patch("starlette.requests.Request.body", side_effect=ClientDisconnect()):
+		res = await client.post("/api/r", content=b"{}")
+
+	assert res.status_code == 204
+
+
+def test_settings_repr_masks_secrets() -> None:
+	"""Vérifie que repr(Settings) n'expose jamais les secrets cryptographiques ou DB."""
+	from app.core.config import Settings
+
+	settings = Settings(
+		database_url="postgres://delphes:SuperSecretDbPass@db:5432/delphes",
+		password_pepper_key="aa" * 32,
+		totp_encryption_key="bb" * 32,
+		cwt_signing_key="cc" * 32,
+		glitchtip_dsn="https://deadbeef@glitchtip.example.com/1",
+	)
+	rendered = repr(settings)
+	assert "SuperSecretDbPass" not in rendered
+	assert "aa" * 32 not in rendered
+	assert "bb" * 32 not in rendered
+	assert "cc" * 32 not in rendered
+	assert "deadbeef" not in rendered
